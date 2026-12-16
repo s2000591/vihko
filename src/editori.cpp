@@ -8,6 +8,8 @@
 #include <QContextMenuEvent>
 #include <QDesktopServices>
 #include <QEvent>
+#include <QFileInfo>
+#include <QFocusEvent>
 #include <QKeyEvent>
 #include <QMenu>
 #include <QMimeData>
@@ -20,6 +22,7 @@
 #include <QUrl>
 
 #include <climits>
+#include <cmath>
 
 // Riippuva sisennys tehdään lohkon muotoilulla: vasen marginaali = sisennyksen leveys ja
 // ensimmäisen rivin sisennys sama negatiivisena. Ensimmäinen rivi alkaa siis vasemmasta
@@ -83,11 +86,8 @@ Editori::Editori(QWidget *parent) : QTextEdit(parent)
     setWordWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
     document()->setDocumentMargin(8);
     setMouseTracking(true);
-
-    QPalette p = palette();
-    p.setColor(QPalette::Base, teema().tausta);
-    p.setColor(QPalette::Text, teema().teksti);
-    setPalette(p);
+    setCursorWidth(0);   // oma kursori piirretään paintEventissä
+    setFrameShape(QFrame::NoFrame);
 
     korostin_ = new Korostin(document());   // ennen omaa contentsChange-kytkentää: korostus ensin
     connect(korostin_, &Korostin::koodiTilaMuuttui, this, [this](int lohko) {
@@ -97,7 +97,132 @@ Editori::Editori(QWidget *parent) : QTextEdit(parent)
         sisaltoMuuttui(b.position(), 0, INT_MAX / 2);   // tästä loppuun
     });
     connect(document(), &QTextDocument::contentsChange, this, &Editori::sisaltoMuuttui);
+
+    connect(this, &QTextEdit::cursorPositionChanged, this, &Editori::kursoriLiikkui);
+    connect(this, &QTextEdit::textChanged, this, &Editori::kursoriLiikkui);
+    connect(&kursoriAjastin_, &QTimer::timeout, this, &Editori::kursoriTikitys);
+    paikallaan_.start();
+    kello_.start();
+
+    paivitaTeema();
     asetaTabinLeveys(4);
+    document()->setModified(false);   // korostimen kytkentä merkitsee tyhjän dokumentin muokatuksi
+}
+
+// --- Teema ja kursori ------------------------------------------------------------------------
+
+void Editori::paivitaTeema()
+{
+    const Teema &t = teema();
+    QPalette p = palette();
+    p.setColor(QPalette::Base, t.tausta);
+    p.setColor(QPalette::Text, t.teksti);
+    p.setColor(QPalette::Highlight, t.valinta);
+    p.setColor(QPalette::HighlightedText, t.valinnanTeksti);
+    p.setColor(QPalette::Inactive, QPalette::Highlight, t.valinta);
+    p.setColor(QPalette::Inactive, QPalette::HighlightedText, t.valinnanTeksti);
+    setPalette(p);
+    // Uudelleenkorostus merkitsee Qt:ssa dokumentin muokatuksi: tila talteen ja takaisin.
+    const bool muokattu = document()->isModified();
+    kaynnissa_ = true;
+    korostin_->rehighlight();
+    kaynnissa_ = false;
+    document()->setModified(muokattu);
+    // Nakki tarvitsee tiheän päivityksen (tirinä), muut vain vilkkumisen.
+    kursoriAjastin_.setInterval(t.kursori == Teema::Nakki ? 70 : 530);
+    kursoriLiikkui();
+    viewport()->update();
+}
+
+void Editori::asetaKuvausTila(bool paalla, qreal paistoaste)
+{
+    kuvaus_ = paalla;
+    kuvausPaisto_ = paistoaste;
+    viewport()->update();
+}
+
+void Editori::kursoriLiikkui()
+{
+    // Liike: kursori näkyviin heti ja nakki tuoreeksi.
+    paikallaan_.restart();
+    kursoriNakyy_ = true;
+    if ((hasFocus() || kuvaus_) && !isReadOnly())
+        kursoriAjastin_.start();
+    viewport()->update(kursorinAlue_);
+    kursorinAlue_ = cursorRect().adjusted(-8, -2, 8, 2);
+    viewport()->update(kursorinAlue_);
+}
+
+void Editori::kursoriTikitys()
+{
+    if (teema().kursori != Teema::Nakki)
+        kursoriNakyy_ = !kursoriNakyy_;
+    viewport()->update(kursorinAlue_);
+}
+
+void Editori::focusInEvent(QFocusEvent *e)
+{
+    QTextEdit::focusInEvent(e);
+    kursoriLiikkui();
+}
+
+void Editori::focusOutEvent(QFocusEvent *e)
+{
+    QTextEdit::focusOutEvent(e);
+    kursoriAjastin_.stop();
+    viewport()->update(kursorinAlue_);
+}
+
+void Editori::piirraKursori(QPainter &p)
+{
+    if (isReadOnly() || !(hasFocus() || kuvaus_))
+        return;
+    const Teema &t = teema();
+    const QRectF r = cursorRect();
+    kursorinAlue_ = r.toAlignedRect().adjusted(-8, -2, 8, 2);
+    p.save();
+    p.setRenderHint(QPainter::Antialiasing);
+
+    if (t.kursori == Teema::Viiva) {
+        if (kursoriNakyy_)
+            p.fillRect(QRectF(r.left(), r.top(), 2, r.height()), t.kursorinVari);
+    } else if (t.kursori == Teema::Lohko) {
+        if (kursoriNakyy_) {
+            // Päätteen lohkokursori merkin kokoisena, läpikuultavana ettei merkki peity.
+            const QString merkki = textCursor().block().text().mid(textCursor().positionInBlock(), 1);
+            const qreal w = fontMetrics().horizontalAdvance(merkki.isEmpty() || merkki == u"\t" ? QStringLiteral(" ") : merkki);
+            QColor v = t.kursorinVari;
+            v.setAlphaF(0.55);
+            p.fillRect(QRectF(r.left(), r.top(), w, r.height()), v);
+        }
+    } else {
+        // Nakki: tirisee (kirkkaus sykkii) ja kärähtää, kun kursori seisoo paikallaan
+        // (alkaa 20 s jälkeen, täysin kärähtänyt 5 minuutissa). Liike tuo tuoreen nakin.
+        const qreal paisto = kuvaus_ ? kuvausPaisto_
+                                     : qBound(0.0, (paikallaan_.elapsed() / 1000.0 - 20.0) / 280.0, 1.0);
+        const QColor tuore = t.kursorinVari, karrella(0x5e, 0x36, 0x22);
+        auto sekoita = [](const QColor &a, const QColor &b, qreal x) {
+            return QColor::fromRgbF(a.redF() + (b.redF() - a.redF()) * x, a.greenF() + (b.greenF() - a.greenF()) * x,
+                                    a.blueF() + (b.blueF() - a.blueF()) * x);
+        };
+        const QColor vari = sekoita(tuore, karrella, paisto);
+        const qreal tirina = kuvaus_ ? 1.0 : 0.82 + 0.18 * std::sin(kello_.elapsed() / 1000.0 * 2 * 3.14159265358979 * 1.3);
+        const qreal w = qMax<qreal>(5, fontMetrics().horizontalAdvance(QLatin1Char(' ')) * 0.6);
+        const QRectF n(r.left() - w / 2 + 1, r.top() + 1, w, r.height() - 2);
+        QLinearGradient g(n.topLeft(), n.topRight());
+        g.setColorAt(0, vari.lighter(int(100 + 35 * tirina)));
+        g.setColorAt(0.45, vari);
+        g.setColorAt(1, vari.darker(160));
+        p.setOpacity(0.75 + 0.25 * tirina);
+        p.setPen(Qt::NoPen);
+        p.setBrush(g);
+        p.drawRoundedRect(n, w / 2, w / 2);
+        // Grillin raidat.
+        p.setPen(QPen(vari.darker(200 + int(100 * paisto)), 1.2));
+        for (qreal y = n.top() + n.height() * 0.3; y < n.bottom() - 2; y += n.height() * 0.25)
+            p.drawLine(QPointF(n.left() + 1, y + 1.5), QPointF(n.right() - 1, y - 1.5));
+    }
+    p.restore();
 }
 
 qreal Editori::tabinLeveysPx() const
@@ -552,17 +677,36 @@ void Editori::paintEvent(QPaintEvent *e)
                        QPointF(viewport()->width() - reuna, y));
         }
     }
+    piirraKursori(p);
 }
 
 // --- Liittäminen ja fontti -------------------------------------------------------------------
 
+namespace {
+QStringList paikallisetTiedostot(const QMimeData *m)
+{
+    QStringList polut;
+    if (m->hasUrls())
+        for (const QUrl &u : m->urls())
+            if (u.isLocalFile() && QFileInfo(u.toLocalFile()).isFile())
+                polut.append(u.toLocalFile());
+    return polut;
+}
+} // namespace
+
 bool Editori::canInsertFromMimeData(const QMimeData *source) const
 {
-    return source->hasText();
+    return source->hasText() || !paikallisetTiedostot(source).isEmpty();
 }
 
 void Editori::insertFromMimeData(const QMimeData *source)
 {
+    // Tiedostojen raahaus avaa ne (välilehtiin), ei liitä polkuja tekstiksi.
+    const QStringList tiedostot = paikallisetTiedostot(source);
+    if (!tiedostot.isEmpty()) {
+        emit tiedostotPudotettu(tiedostot);
+        return;
+    }
     if (!source->hasText())
         return;
     // Windowsin leikepöydällä rivinvaihdot ovat CRLF: ilman tätä jokaisesta tulisi kaksi riviä.

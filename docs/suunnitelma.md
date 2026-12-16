@@ -44,8 +44,8 @@ sen toimivuus ratkaisee editorikomponentin valinnan.
 ## Myöhemmin
 
 - Otsikon alla olevan osion taittaminen kiinni.
-- Useampi tiedosto välilehdillä.
-- **Teemat ja valittavat värit Pumin tyyliin** (kehittäjä 16.12.2026): Vihkon voi halutessa
+- ✅ *Tehty v0.2.0:* Useampi tiedosto välilehdillä.
+- ✅ *Tehty v0.2.0:* **Teemat ja valittavat värit Pumin tyyliin** (kehittäjä 16.12.2026): Vihkon voi halutessa
   tehdä Pumin näköiseksi (musta 80-luvun pääte, amber, hehkuvat reunat), jos se onnistuu
   helposti. Teemamoottori kuten Pumissa: jokaisella merkintätyypillä (otsikko 1–3, tagi,
   tehtävä, kommentti, TODO…) on roolivärinsä, ja käyttäjä voi vaihtaa jokaisen värin itse.

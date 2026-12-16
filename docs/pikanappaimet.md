@@ -4,7 +4,11 @@ Tarkista tästä ennen uuden näppäimen lisäämistä, ettei tule ristiriitoja.
 
 | Näppäin | Toiminto |
 |---|---|
-| Ctrl+N / Ctrl+O / Ctrl+S / Ctrl+Shift+S | Uusi / Avaa / Tallenna / Tallenna nimellä |
+| Ctrl+N / Ctrl+T | Uusi välilehti |
+| Ctrl+O / Ctrl+S / Ctrl+Shift+S | Avaa / Tallenna / Tallenna nimellä |
+| Ctrl+Alt+S | Tallenna kaikki |
+| Ctrl+W, keskinappi välilehdellä | Sulje välilehti |
+| Ctrl+Tab / Ctrl+Shift+Tab, Ctrl+PgDown / Ctrl+PgUp | Seuraava / edellinen välilehti |
 | Ctrl+Q | Lopeta |
 | Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) | Kumoa / Tee uudelleen (teksti ja muotoilu yhdellä askeleella) |
 | Enter | Jatkaa listaa ja sisennystä; tyhjällä listarivillä lopettaa listan |

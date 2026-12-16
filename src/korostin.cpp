@@ -5,12 +5,6 @@
 #include <QRegularExpression>
 #include <QTextBlock>
 
-const Teema &teema()
-{
-    static const Teema t;
-    return t;
-}
-
 namespace {
 using RE = QRegularExpression;
 constexpr auto U = RE::UseUnicodePropertiesOption;

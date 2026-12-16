@@ -1,9 +1,13 @@
 #include "editori.h"
 #include "sisennys.h"
 #include "taulukko.h"
+#include "teema.h"
 #include "tiedosto.h"
 
 #include <QMimeData>
+#include <QSignalSpy>
+#include <QTemporaryFile>
+#include <QUrl>
 
 #include <QTest>
 #include <QTextBlock>
@@ -247,6 +251,53 @@ private slots:
         m.setText(QStringLiteral("a\r\nb\r\n"));
         e.insertFromMimeData(&m);
         QCOMPARE(e.teksti(), QStringLiteral("a\nb\n"));
+    }
+
+    // --- Teemat ---
+
+    void uusiEiMuokattu()
+    {
+        Editori e;
+        QVERIFY(!e.document()->isModified());
+    }
+
+    void teemanVaihtoEiMuokkaa()
+    {
+        // Teeman vaihto ei merkitse tiedostoa muokatuksi eikä lisää kumoamisaskelia.
+        Editori e;
+        e.asetaTeksti(QStringLiteral("# a\n- b"));
+        for (const Teema &t : valmiitTeemat()) {
+            asetaTeema(t);
+            e.paivitaTeema();
+            QVERIFY(!e.document()->isModified());
+            QVERIFY(!e.document()->isUndoAvailable());
+        }
+        asetaTeema(valmiitTeemat().first());
+    }
+
+    void teemojenRoolitKaytossa()
+    {
+        // Jokaisella valmiilla teemalla on jokainen roolin väri asetettu.
+        for (const Teema &t : valmiitTeemat())
+            for (const Rooli &r : roolit())
+                QVERIFY2((t.*r.kentta).isValid(), qPrintable(t.tunnus + u' ' + QLatin1String(r.tunnus)));
+    }
+
+    void tiedostonRaahaus()
+    {
+        // Tiedoston pudotus avaa sen (signaali), ei liitä polkua tekstiksi.
+        struct Avoin : Editori {
+            using Editori::insertFromMimeData;
+        } e;
+        QTemporaryFile f;
+        QVERIFY(f.open());
+        QSignalSpy spy(&e, &Editori::tiedostotPudotettu);
+        QMimeData m;
+        m.setUrls({QUrl::fromLocalFile(f.fileName())});
+        m.setText(f.fileName());
+        e.insertFromMimeData(&m);
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(e.teksti(), QString());
     }
 
     // --- Taulukot ---

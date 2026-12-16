@@ -1,211 +1,475 @@
 #include "paaikkuna.h"
-#include "editori.h"
+#include "asiakirja.h"
+#include "hehkukehys.h"
 #include "sivupalkki.h"
+#include "teema.h"
 #include "versio.h"
 
 #include <QActionGroup>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QColorDialog>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QFontDatabase>
 #include <QFontDialog>
+#include <QFormLayout>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QMouseEvent>
+#include <QPushButton>
 #include <QSaveFile>
+#include <QScrollArea>
 #include <QSettings>
 #include <QSplitter>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QVBoxLayout>
 
-Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent), editori_(new Editori)
+Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
 {
-    sivupalkki_ = new Sivupalkki(editori_);
+    valilehdet_ = new QTabWidget;
+    valilehdet_->setDocumentMode(true);
+    valilehdet_->setTabsClosable(true);
+    valilehdet_->setMovable(true);
+    valilehdet_->tabBar()->installEventFilter(this);   // keskinapin klikkaus sulkee
+    sivupalkki_ = new Sivupalkki;
+
+    editorinKehys_ = new Hehkukehys(valilehdet_);
+    palkinKehys_ = new Hehkukehys(sivupalkki_);
     jako_ = new QSplitter(this);
-    jako_->addWidget(editori_);
-    jako_->addWidget(sivupalkki_);
+    jako_->addWidget(editorinKehys_);
+    jako_->addWidget(palkinKehys_);
     jako_->setStretchFactor(0, 1);
     jako_->setStretchFactor(1, 0);
     jako_->setChildrenCollapsible(false);
     setCentralWidget(jako_);
 
     QSettings asetukset;
-    QFont fontti(QStringLiteral("Consolas"), 11);
-    if (!QFontInfo(fontti).fixedPitch())
-        fontti = QFontDatabase::systemFont(QFontDatabase::FixedFont);
-    fontti.setStyleHint(QFont::Monospace);
+    fontti_ = QFont(QStringLiteral("Consolas"), 11);
+    if (!QFontInfo(fontti_).fixedPitch())
+        fontti_ = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    fontti_.setStyleHint(QFont::Monospace);
     if (asetukset.contains(QStringLiteral("fontti")))
-        fontti.fromString(asetukset.value(QStringLiteral("fontti")).toString());
-    asetaFontti(fontti);
+        fontti_.fromString(asetukset.value(QStringLiteral("fontti")).toString());
+    tabinLeveys_ = asetukset.value(QStringLiteral("tabinLeveys"), 4).toInt();
 
-    editori_->asetaTabinLeveys(asetukset.value(QStringLiteral("tabinLeveys"), 4).toInt());
+    connect(valilehdet_, &QTabWidget::tabCloseRequested, this, &Paaikkuna::suljeValilehti);
+    connect(valilehdet_, &QTabWidget::currentChanged, this, [this] {
+        sivupalkki_->asetaEditori(nykyinen());
+        paivitaNimet();
+        if (nykyinen())
+            nykyinen()->setFocus();
+    });
+
+    // --- Tiedosto ---
+    QMenu *tiedosto = menuBar()->addMenu(QStringLiteral("&Tiedosto"));
+    QAction *uusi = tiedosto->addAction(QStringLiteral("&Uusi välilehti"), this, [this] {
+        valilehdet_->setCurrentWidget(uusiValilehti());
+    });
+    uusi->setShortcuts({QKeySequence::New, QKeySequence(QStringLiteral("Ctrl+T"))});
+    tiedosto->addAction(QStringLiteral("&Avaa…"), QKeySequence::Open, this, &Paaikkuna::avaaDialogi);
+    tiedosto->addAction(QStringLiteral("&Tallenna"), QKeySequence::Save, this, [this] { tallenna(nykyinen()); });
+    tiedosto->addAction(QStringLiteral("Tallenna &nimellä…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), this,
+                        [this] { tallennaNimella(nykyinen()); });
+    tiedosto->addAction(QStringLiteral("Tallenna &kaikki"), QKeySequence(QStringLiteral("Ctrl+Alt+S")), this, [this] {
+        for (Asiakirja *a : asiakirjat())
+            if (a->document()->isModified() && !tallenna(a))
+                return;
+    });
+    tiedosto->addSeparator();
+    tiedosto->addAction(QStringLiteral("&Sulje välilehti"), QKeySequence(QStringLiteral("Ctrl+W")), this,
+                        [this] { suljeValilehti(valilehdet_->currentIndex()); });
+    tiedosto->addAction(QStringLiteral("&Lopeta"), QKeySequence::Quit, this, &QWidget::close);
+
+    // --- Muokkaa ---
+    // Muokkauskomentojen näppäimet käsittelee Editori itse (toimivat aina tekstikentässä);
+    // valikossa ne näkyvät tekstinä \t:n jälkeen.
+    auto komento = [this](void (Editori::*f)()) {
+        return [this, f] {
+            if (nykyinen())
+                (nykyinen()->*f)();
+        };
+    };
+    QMenu *muokkaa = menuBar()->addMenu(QStringLiteral("&Muokkaa"));
+    muokkaa->addAction(QStringLiteral("&Kumoa\tCtrl+Z"), this, komento(&Editori::kumoa));
+    muokkaa->addAction(QStringLiteral("&Tee uudelleen\tCtrl+Y"), this, komento(&Editori::teeUudelleen));
+    muokkaa->addSeparator();
+    for (int t = 1; t <= 3; ++t)
+        muokkaa->addAction(QStringLiteral("Otsikko &%1\tCtrl+%1").arg(t), this, [this, t] {
+            if (nykyinen())
+                nykyinen()->asetaOtsikko(t);
+        });
+    muokkaa->addAction(QStringLiteral("&Poista otsikko\tCtrl+0"), this, [this] {
+        if (nykyinen())
+            nykyinen()->asetaOtsikko(0);
+    });
+    muokkaa->addAction(QStringLiteral("Isot kirjaimet ta&vallisiksi\tCtrl+Shift+L"), this,
+                       komento(&Editori::isotTavallisiksi));
+    muokkaa->addSeparator();
+    muokkaa->addAction(QStringLiteral("T&ehtävä tehty / tekemättä\tCtrl+Enter"), this, komento(&Editori::vaihdaTehtava));
+    muokkaa->addAction(QStringLiteral("&Sisennä\tTab"), this, [this] {
+        if (nykyinen())
+            nykyinen()->sisennaRivit(true);
+    });
+    muokkaa->addAction(QStringLiteral("&Vähennä sisennystä\tShift+Tab"), this, [this] {
+        if (nykyinen())
+            nykyinen()->sisennaRivit(false);
+    });
+
+    // --- Näytä ---
+    QMenu *nakyma = menuBar()->addMenu(QStringLiteral("&Näytä"));
+    QAction *palkki = nakyma->addAction(QStringLiteral("&Sivupalkki"));
+    palkki->setShortcut(QKeySequence(Qt::Key_F9));
+    palkki->setCheckable(true);
+    nakyma->addSeparator();
+    QMenu *teemat = nakyma->addMenu(QStringLiteral("&Teema"));
+    teemaValinnat_ = new QActionGroup(this);
+    for (const Teema &t : valmiitTeemat()) {
+        QAction *a = teemat->addAction(t.nimi);
+        a->setCheckable(true);
+        a->setData(t.tunnus);
+        teemaValinnat_->addAction(a);
+        connect(a, &QAction::triggered, this, [this, tunnus = t.tunnus] { asetaTeemaTunnuksella(tunnus); });
+    }
+    nakyma->addAction(QStringLiteral("&Värit…"), this, &Paaikkuna::muokkaaVareja);
+    nakyma->addAction(QStringLiteral("&Fontti…"), this, &Paaikkuna::valitseFontti);
+    QMenu *tabi = nakyma->addMenu(QStringLiteral("Tabin &leveys"));
+    auto *ryhma = new QActionGroup(this);
+    for (int n : {2, 3, 4, 6, 8}) {
+        QAction *a = tabi->addAction(QStringLiteral("%1 merkkiä").arg(n));
+        a->setCheckable(true);
+        a->setChecked(n == tabinLeveys_);
+        ryhma->addAction(a);
+        connect(a, &QAction::triggered, this, [this, n] {
+            tabinLeveys_ = n;
+            for (Asiakirja *d : asiakirjat())
+                d->asetaTabinLeveys(n);
+            QSettings().setValue(QStringLiteral("tabinLeveys"), n);
+        });
+    }
+
+    // Välilehtien vaihto: Ctrl+Tab / Ctrl+Shift+Tab ja Ctrl+PgDown / Ctrl+PgUp.
+    auto *seuraava = new QAction(this);
+    seuraava->setShortcuts({QKeySequence(QStringLiteral("Ctrl+Tab")), QKeySequence(QStringLiteral("Ctrl+PgDown"))});
+    connect(seuraava, &QAction::triggered, this, [this] {
+        valilehdet_->setCurrentIndex((valilehdet_->currentIndex() + 1) % valilehdet_->count());
+    });
+    auto *edellinen = new QAction(this);
+    edellinen->setShortcuts({QKeySequence(QStringLiteral("Ctrl+Shift+Tab")), QKeySequence(QStringLiteral("Ctrl+PgUp"))});
+    connect(edellinen, &QAction::triggered, this, [this] {
+        const int n = valilehdet_->count();
+        valilehdet_->setCurrentIndex((valilehdet_->currentIndex() + n - 1) % n);
+    });
+    addActions({seuraava, edellinen});
+
     restoreGeometry(asetukset.value(QStringLiteral("ikkuna")).toByteArray());
     if (!asetukset.contains(QStringLiteral("ikkuna")))
         resize(1100, 700);
     if (!jako_->restoreState(asetukset.value(QStringLiteral("jako")).toByteArray()))
         jako_->setSizes({780, 320});
-    sivupalkki_->setVisible(asetukset.value(QStringLiteral("sivupalkki"), true).toBool());
+    const bool palkkiNakyy = asetukset.value(QStringLiteral("sivupalkki"), true).toBool();
+    palkinKehys_->setVisible(palkkiNakyy);
+    palkki->setChecked(palkkiNakyy);
+    connect(palkki, &QAction::toggled, palkinKehys_, &QWidget::setVisible);
 
-    QMenu *tiedosto = menuBar()->addMenu(QStringLiteral("&Tiedosto"));
-    tiedosto->addAction(QStringLiteral("&Uusi"), QKeySequence::New, this, &Paaikkuna::uusi);
-    tiedosto->addAction(QStringLiteral("&Avaa…"), QKeySequence::Open, this, &Paaikkuna::avaaDialogi);
-    tiedosto->addAction(QStringLiteral("&Tallenna"), QKeySequence::Save, this, &Paaikkuna::tallenna);
-    tiedosto->addAction(QStringLiteral("Tallenna &nimellä…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")),
-                        this, &Paaikkuna::tallennaNimella);
-    tiedosto->addSeparator();
-    tiedosto->addAction(QStringLiteral("&Lopeta"), QKeySequence::Quit, this, &QWidget::close);
-
-    // Muokkauskomentojen näppäimet käsittelee Editori itse (toimivat aina tekstikentässä);
-    // valikossa ne näkyvät tekstinä \t:n jälkeen.
-    QMenu *muokkaa = menuBar()->addMenu(QStringLiteral("&Muokkaa"));
-    muokkaa->addAction(QStringLiteral("&Kumoa\tCtrl+Z"), editori_, &Editori::kumoa);
-    muokkaa->addAction(QStringLiteral("&Tee uudelleen\tCtrl+Y"), editori_, &Editori::teeUudelleen);
-    muokkaa->addSeparator();
-    for (int t = 1; t <= 3; ++t)
-        muokkaa->addAction(QStringLiteral("Otsikko &%1\tCtrl+%1").arg(t), editori_, [this, t] { editori_->asetaOtsikko(t); });
-    muokkaa->addAction(QStringLiteral("&Poista otsikko\tCtrl+0"), editori_, [this] { editori_->asetaOtsikko(0); });
-    muokkaa->addAction(QStringLiteral("Isot kirjaimet ta&vallisiksi\tCtrl+Shift+L"), editori_, &Editori::isotTavallisiksi);
-    muokkaa->addSeparator();
-    muokkaa->addAction(QStringLiteral("T&ehtävä tehty / tekemättä\tCtrl+Enter"), editori_, &Editori::vaihdaTehtava);
-    muokkaa->addAction(QStringLiteral("&Sisennä\tTab"), editori_, [this] { editori_->sisennaRivit(true); });
-    muokkaa->addAction(QStringLiteral("&Vähennä sisennystä\tShift+Tab"), editori_, [this] { editori_->sisennaRivit(false); });
-
-    QMenu *nakyma = menuBar()->addMenu(QStringLiteral("&Näytä"));
-    QAction *palkki = nakyma->addAction(QStringLiteral("&Sivupalkki"));
-    palkki->setShortcut(QKeySequence(Qt::Key_F9));
-    palkki->setCheckable(true);
-    palkki->setChecked(sivupalkki_->isVisibleTo(this));
-    connect(palkki, &QAction::toggled, sivupalkki_, &QWidget::setVisible);
-    nakyma->addAction(QStringLiteral("&Fontti…"), this, &Paaikkuna::valitseFontti);
-    QMenu *tabi = nakyma->addMenu(QStringLiteral("&Tabin leveys"));
-    auto *ryhma = new QActionGroup(this);
-    for (int n : {2, 3, 4, 6, 8}) {
-        QAction *a = tabi->addAction(QStringLiteral("%1 merkkiä").arg(n));
-        a->setCheckable(true);
-        a->setChecked(n == editori_->tabinLeveys());
-        ryhma->addAction(a);
-        connect(a, &QAction::triggered, this, [this, n] {
-            editori_->asetaTabinLeveys(n);
-            QSettings().setValue(QStringLiteral("tabinLeveys"), n);
-        });
-    }
-
-    connect(editori_->document(), &QTextDocument::modificationChanged, this, &Paaikkuna::paivitaOtsikko);
-    paivitaOtsikko();
+    asetaTeemaTunnuksella(asetukset.value(QStringLiteral("teema"), QStringLiteral("vaalea")).toString());
+    asetaFontti(fontti_);
+    uusiValilehti();
 }
+
+// --- Välilehdet ------------------------------------------------------------------------------
+
+Asiakirja *Paaikkuna::nykyinen() const
+{
+    return qobject_cast<Asiakirja *>(valilehdet_->currentWidget());
+}
+
+QList<Asiakirja *> Paaikkuna::asiakirjat() const
+{
+    QList<Asiakirja *> l;
+    for (int i = 0; i < valilehdet_->count(); ++i)
+        l.append(qobject_cast<Asiakirja *>(valilehdet_->widget(i)));
+    return l;
+}
+
+Asiakirja *Paaikkuna::uusiValilehti()
+{
+    auto *a = new Asiakirja;
+    a->setFont(fontti_);
+    a->asetaTabinLeveys(tabinLeveys_);
+    connect(a->document(), &QTextDocument::modificationChanged, this, &Paaikkuna::paivitaNimet);
+    connect(a, &Editori::tiedostotPudotettu, this, [this](const QStringList &polut) {
+        for (const QString &p : polut)
+            avaa(p);
+    });
+    valilehdet_->addTab(a, QString());
+    paivitaNimet();
+    return a;
+}
+
+void Paaikkuna::paivitaNimet()
+{
+    const QString merkki = teema().tallentamaton;
+    for (int i = 0; i < valilehdet_->count(); ++i) {
+        auto *a = qobject_cast<Asiakirja *>(valilehdet_->widget(i));
+        const QString nimi = a->polku.isEmpty() ? QStringLiteral("Nimetön") : QFileInfo(a->polku).fileName();
+        valilehdet_->setTabText(i, a->document()->isModified() ? nimi + u' ' + merkki : nimi);
+        valilehdet_->setTabToolTip(i, a->polku);
+    }
+    const Asiakirja *a = nykyinen();
+    const QString nimi = !a ? QString() : a->polku.isEmpty() ? QStringLiteral("Nimetön") : QFileInfo(a->polku).fileName();
+    const bool muokattu = a && a->document()->isModified();
+    setWindowTitle(QStringLiteral("%1%2 — Vihko %3")
+                       .arg(nimi, muokattu ? u' ' + merkki : QString(), QStringLiteral(VIHKO_VERSIO)));
+}
+
+bool Paaikkuna::suljeValilehti(int i)
+{
+    auto *a = qobject_cast<Asiakirja *>(valilehdet_->widget(i));
+    if (!a)
+        return true;
+    if (a->document()->isModified()) {
+        valilehdet_->setCurrentIndex(i);
+        if (!saakoHylata(a))
+            return false;
+    }
+    valilehdet_->removeTab(i);
+    a->deleteLater();
+    if (valilehdet_->count() == 0)
+        uusiValilehti();
+    paivitaNimet();
+    return true;
+}
+
+bool Paaikkuna::eventFilter(QObject *o, QEvent *e)
+{
+    if (o == valilehdet_->tabBar() && e->type() == QEvent::MouseButtonRelease) {
+        auto *m = static_cast<QMouseEvent *>(e);
+        if (m->button() == Qt::MiddleButton) {
+            const int i = valilehdet_->tabBar()->tabAt(m->position().toPoint());
+            if (i >= 0)
+                suljeValilehti(i);
+            return true;
+        }
+    }
+    return QMainWindow::eventFilter(o, e);
+}
+
+// --- Tiedostot -------------------------------------------------------------------------------
+
+bool Paaikkuna::saakoHylata(Asiakirja *a)
+{
+    if (!a || !a->document()->isModified())
+        return true;
+    const QString nimi = a->polku.isEmpty() ? QStringLiteral("Nimetön") : QFileInfo(a->polku).fileName();
+    const auto v = QMessageBox::question(
+        this, QStringLiteral("Vihko"), QStringLiteral("Tallennetaanko muutokset tiedostoon %1?").arg(nimi),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
+    if (v == QMessageBox::Save)
+        return tallenna(a);
+    return v == QMessageBox::Discard;
+}
+
+void Paaikkuna::avaaDialogi()
+{
+    const QString kansio = nykyinen() ? QFileInfo(nykyinen()->polku).path() : QString();
+    const QStringList polut = QFileDialog::getOpenFileNames(this, QStringLiteral("Avaa"), kansio,
+                                                            QStringLiteral("Tekstitiedostot (*.txt);;Kaikki (*)"));
+    for (const QString &p : polut)
+        avaa(p);
+}
+
+bool Paaikkuna::avaa(const QString &polku)
+{
+    const QString kanoninen = QFileInfo(polku).absoluteFilePath();
+    for (Asiakirja *a : asiakirjat()) {
+        if (!a->polku.isEmpty() && QFileInfo(a->polku).absoluteFilePath() == kanoninen) {
+            valilehdet_->setCurrentWidget(a);   // jo auki
+            return true;
+        }
+    }
+    QFile f(polku);
+    if (!f.open(QIODevice::ReadOnly)) {
+        QMessageBox::warning(this, QStringLiteral("Vihko"), QStringLiteral("Tiedostoa ei voitu avata:\n%1").arg(polku));
+        return false;
+    }
+    // Tyhjä nimetön välilehti käytetään uudelleen (kuten käynnistyksen jälkeen).
+    Asiakirja *a = nykyinen() && nykyinen()->tyhjaNimeton() ? nykyinen() : uusiValilehti();
+    a->muoto = TiedostonMuoto();
+    a->asetaTeksti(puraTiedosto(f.readAll(), a->muoto));
+    a->polku = kanoninen;
+    valilehdet_->setCurrentWidget(a);
+    paivitaNimet();
+    return true;
+}
+
+void Paaikkuna::palautaIstunto()
+{
+    QSettings s;
+    const QStringList polut = s.value(QStringLiteral("avoimet")).toStringList();
+    const int valittu = s.value(QStringLiteral("valittu"), 0).toInt();
+    for (const QString &p : polut)
+        if (QFileInfo::exists(p))
+            avaa(p);
+    if (valittu >= 0 && valittu < valilehdet_->count())
+        valilehdet_->setCurrentIndex(valittu);
+}
+
+bool Paaikkuna::tallenna(Asiakirja *a)
+{
+    if (!a)
+        return false;
+    return a->polku.isEmpty() ? tallennaNimella(a) : kirjoita(a, a->polku);
+}
+
+bool Paaikkuna::tallennaNimella(Asiakirja *a)
+{
+    if (!a)
+        return false;
+    valilehdet_->setCurrentWidget(a);
+    QString p = QFileDialog::getSaveFileName(this, QStringLiteral("Tallenna nimellä"), a->polku,
+                                             QStringLiteral("Tekstitiedostot (*.txt);;Kaikki (*)"));
+    if (p.isEmpty())
+        return false;
+    if (QFileInfo(p).suffix().isEmpty())
+        p += QStringLiteral(".txt");
+    return kirjoita(a, p);
+}
+
+bool Paaikkuna::kirjoita(Asiakirja *a, const QString &polku)
+{
+    // QSaveFile kirjoittaa väliaikaiseen tiedostoon ja vaihtaa sen paikalleen vasta lopuksi:
+    // keskeytynyt tallennus ei koskaan jätä puolikasta tiedostoa.
+    QSaveFile f(polku);
+    if (!f.open(QIODevice::WriteOnly) || f.write(koodaaTiedosto(a->teksti(), a->muoto)) < 0 || !f.commit()) {
+        QMessageBox::warning(this, QStringLiteral("Vihko"), QStringLiteral("Tallennus epäonnistui:\n%1").arg(polku));
+        return false;
+    }
+    a->polku = QFileInfo(polku).absoluteFilePath();
+    a->document()->setModified(false);
+    paivitaNimet();
+    return true;
+}
+
+void Paaikkuna::closeEvent(QCloseEvent *e)
+{
+    for (Asiakirja *a : asiakirjat()) {
+        if (a->document()->isModified()) {
+            valilehdet_->setCurrentWidget(a);
+            if (!saakoHylata(a)) {
+                e->ignore();
+                return;
+            }
+        }
+    }
+    QStringList avoimet;
+    int valittu = 0;
+    for (Asiakirja *a : asiakirjat()) {
+        if (a == nykyinen())
+            valittu = avoimet.size();
+        if (!a->polku.isEmpty())
+            avoimet.append(a->polku);
+    }
+    QSettings s;
+    s.setValue(QStringLiteral("avoimet"), avoimet);
+    s.setValue(QStringLiteral("valittu"), valittu);
+    s.setValue(QStringLiteral("ikkuna"), saveGeometry());
+    s.setValue(QStringLiteral("jako"), jako_->saveState());
+    s.setValue(QStringLiteral("sivupalkki"), palkinKehys_->isVisible());
+    e->accept();
+}
+
+// --- Ulkoasu ---------------------------------------------------------------------------------
 
 void Paaikkuna::asetaFontti(const QFont &f)
 {
-    editori_->setFont(f);
+    fontti_ = f;
+    for (Asiakirja *a : asiakirjat())
+        a->setFont(f);
     sivupalkki_->asetaFontti(f);
 }
 
 void Paaikkuna::valitseFontti()
 {
     bool ok = false;
-    const QFont f = QFontDialog::getFont(&ok, editori_->font(), this, QStringLiteral("Fontti"),
-                                         QFontDialog::MonospacedFonts);
+    const QFont f = QFontDialog::getFont(&ok, fontti_, this, QStringLiteral("Fontti"), QFontDialog::MonospacedFonts);
     if (!ok)
         return;
     asetaFontti(f);
     QSettings().setValue(QStringLiteral("fontti"), f.toString());
 }
 
-void Paaikkuna::paivitaOtsikko()
+void Paaikkuna::asetaTeemaTunnuksella(const QString &tunnus)
 {
-    const QString nimi = polku_.isEmpty() ? QStringLiteral("Nimetön") : QFileInfo(polku_).fileName();
-    setWindowTitle(QStringLiteral("%1%2 — Vihko %3")
-                       .arg(nimi, editori_->document()->isModified() ? QStringLiteral("*") : QString(),
-                            QStringLiteral(VIHKO_VERSIO)));
+    asetaTeema(lataaTeema(tunnus));
+    QSettings().setValue(QStringLiteral("teema"), teema().tunnus);
+    for (QAction *a : teemaValinnat_->actions())
+        a->setChecked(a->data().toString() == teema().tunnus);
+    sovellaTeema();
 }
 
-bool Paaikkuna::saakoHylata()
+void Paaikkuna::sovellaTeema()
 {
-    if (!editori_->document()->isModified())
-        return true;
-    const auto v = QMessageBox::question(
-        this, QStringLiteral("Vihko"), QStringLiteral("Tallennetaanko muutokset?"),
-        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Save);
-    if (v == QMessageBox::Save)
-        return tallenna();
-    return v == QMessageBox::Discard;
+    qApp->setPalette(sovelluksenPaletti(teema()));
+    for (Asiakirja *a : asiakirjat())
+        a->paivitaTeema();
+    sivupalkki_->opas()->paivitaTeema();
+    editorinKehys_->paivitaTeema();
+    palkinKehys_->paivitaTeema();
+    paivitaNimet();
 }
 
-void Paaikkuna::uusi()
+void Paaikkuna::muokkaaVareja()
 {
-    if (!saakoHylata())
-        return;
-    polku_.clear();
-    muoto_ = TiedostonMuoto();
-    editori_->asetaTeksti(QString());
-    paivitaOtsikko();
-}
+    // Jokaisen roolin väri vaihdettavissa; muutokset tallentuvat nykyiselle teemalle.
+    QDialog d(this);
+    d.setWindowTitle(QStringLiteral("Värit: %1").arg(teema().nimi));
+    auto *ulko = new QVBoxLayout(&d);
+    auto *alue = new QScrollArea;
+    alue->setWidgetResizable(true);
+    auto *sisus = new QWidget;
+    auto *lomake = new QFormLayout(sisus);
+    alue->setWidget(sisus);
+    ulko->addWidget(alue);
 
-void Paaikkuna::avaaDialogi()
-{
-    if (!saakoHylata())
-        return;
-    const QString p = QFileDialog::getOpenFileName(this, QStringLiteral("Avaa"), QFileInfo(polku_).path(),
-                                                   QStringLiteral("Tekstitiedostot (*.txt);;Kaikki (*)"));
-    if (!p.isEmpty())
-        avaa(p);
-}
-
-bool Paaikkuna::avaa(const QString &polku)
-{
-    QFile f(polku);
-    if (!f.open(QIODevice::ReadOnly)) {
-        QMessageBox::warning(this, QStringLiteral("Vihko"),
-                             QStringLiteral("Tiedostoa ei voitu avata:\n%1").arg(polku));
-        return false;
+    QList<std::pair<QPushButton *, const Rooli *>> napit;
+    auto naytaVari = [](QPushButton *b, const QColor &v) {
+        b->setText(v.name());
+        b->setStyleSheet(QStringLiteral("QPushButton { background: %1; color: %2; padding: 3px 12px; }")
+                             .arg(v.name(), v.lightness() > 128 ? QStringLiteral("#000") : QStringLiteral("#fff")));
+    };
+    auto paivitaNapit = [&] {
+        for (auto &[b, r] : napit)
+            naytaVari(b, teema().*r->kentta);
+    };
+    for (const Rooli &r : roolit()) {
+        auto *b = new QPushButton;
+        napit.append({b, &r});
+        lomake->addRow(QString::fromUtf8(r.nimi), b);
+        connect(b, &QPushButton::clicked, &d, [&, b, rp = &r] {
+            const QColor v = QColorDialog::getColor(teema().*rp->kentta, &d, QString::fromUtf8(rp->nimi));
+            if (!v.isValid())
+                return;
+            QSettings().setValue(QStringLiteral("varit/%1/%2").arg(teema().tunnus, QLatin1String(rp->tunnus)), v.name());
+            asetaTeemaTunnuksella(teema().tunnus);
+            naytaVari(b, v);
+        });
     }
-    muoto_ = TiedostonMuoto();
-    editori_->asetaTeksti(puraTiedosto(f.readAll(), muoto_));
-    polku_ = polku;
-    paivitaOtsikko();
-    return true;
-}
+    paivitaNapit();
 
-bool Paaikkuna::tallenna()
-{
-    return polku_.isEmpty() ? tallennaNimella() : kirjoita(polku_);
-}
-
-bool Paaikkuna::tallennaNimella()
-{
-    QString p = QFileDialog::getSaveFileName(this, QStringLiteral("Tallenna nimellä"), polku_,
-                                             QStringLiteral("Tekstitiedostot (*.txt);;Kaikki (*)"));
-    if (p.isEmpty())
-        return false;
-    if (QFileInfo(p).suffix().isEmpty())
-        p += QStringLiteral(".txt");
-    return kirjoita(p);
-}
-
-bool Paaikkuna::kirjoita(const QString &polku)
-{
-    // QSaveFile kirjoittaa väliaikaiseen tiedostoon ja vaihtaa sen paikalleen vasta lopuksi:
-    // keskeytynyt tallennus ei koskaan jätä puolikasta tiedostoa.
-    QSaveFile f(polku);
-    if (!f.open(QIODevice::WriteOnly) || f.write(koodaaTiedosto(editori_->teksti(), muoto_)) < 0 || !f.commit()) {
-        QMessageBox::warning(this, QStringLiteral("Vihko"),
-                             QStringLiteral("Tallennus epäonnistui:\n%1").arg(polku));
-        return false;
-    }
-    polku_ = polku;
-    editori_->document()->setModified(false);
-    paivitaOtsikko();
-    return true;
-}
-
-void Paaikkuna::closeEvent(QCloseEvent *e)
-{
-    if (!saakoHylata()) {
-        e->ignore();
-        return;
-    }
-    QSettings asetukset;
-    asetukset.setValue(QStringLiteral("ikkuna"), saveGeometry());
-    asetukset.setValue(QStringLiteral("jako"), jako_->saveState());
-    asetukset.setValue(QStringLiteral("sivupalkki"), sivupalkki_->isVisible());
-    e->accept();
+    auto *napisto = new QDialogButtonBox(QDialogButtonBox::Close);
+    QPushButton *palauta = napisto->addButton(QStringLiteral("Palauta teeman värit"), QDialogButtonBox::ResetRole);
+    connect(palauta, &QPushButton::clicked, &d, [&] {
+        QSettings().remove(QStringLiteral("varit/") + teema().tunnus);
+        asetaTeemaTunnuksella(teema().tunnus);
+        paivitaNapit();
+    });
+    connect(napisto, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    ulko->addWidget(napisto);
+    d.resize(380, 620);
+    d.exec();
 }

@@ -1,29 +1,38 @@
 #pragma once
-// Värit. Nyt yksi vaalea oletusteema; myöhemmin teemamoottori Pumin tapaan
-// (docs/suunnitelma.md, "Teemat ja valittavat värit").
+// Teemat Pumin tapaan: jokaisella merkintätyypillä on roolivärinsä, ja käyttäjä voi vaihtaa
+// jokaisen värin itse (asetuksiin teemakohtaisesti). docs/suunnitelma.md, "Teemat".
 
 #include <QColor>
+#include <QList>
+#include <QPalette>
+#include <QString>
 
 struct Teema {
-    QColor tausta{0xfd, 0xfd, 0xfb};
-    QColor teksti{0x22, 0x26, 0x2b};
-    QColor otsikko1{0x1c, 0x4f, 0xa0};
-    QColor otsikko2{0x2b, 0x6c, 0xb0};
-    QColor otsikko3{0x3d, 0x7f, 0xbf};
-    QColor otsikonMerkki{0x9d, 0xb4, 0xd6};   // risuaidat himmeämpinä
-    QColor listamerkki{0xc0, 0x56, 0x21};
-    QColor tehtava{0x2f, 0x85, 0x5a};
-    QColor tehty{0x9a, 0xa0, 0xa6};
-    QColor tagi{0xa8, 0x6b, 0x0c};
-    QColor paivays{0x6b, 0x46, 0xc1};
-    QColor linkki{0x2b, 0x6c, 0xb0};
-    QColor lainaus{0x5f, 0x6b, 0x7a};
-    QColor kommentti{0x9a, 0xa0, 0xa6};
-    QColor huomio{0xc5, 0x30, 0x30};
-    QColor koodi{0x4a, 0x55, 0x68};
-    QColor koodinTausta{0xf0, 0xf1, 0xf3};
-    QColor merkinta{0xb8, 0xbe, 0xc6};        // **, _, ``` ja --- himmeinä
-    QColor erotin{0xcb, 0xd5, 0xe0};
+    enum Kursori { Viiva, Lohko, Nakki };
+
+    QString tunnus;   // asetuksissa
+    QString nimi;     // valikossa
+    Kursori kursori = Viiva;
+    bool hehku = false;                 // hehkuvat reunat paneelien ympärillä
+    QString tallentamaton = QStringLiteral("●");   // merkki välilehdessä ja otsikossa
+
+    QColor tausta, teksti, valinta, valinnanTeksti, kursorinVari;
+    QColor paneeli, paneelinTeksti, hehkunVari;
+    QColor otsikko1, otsikko2, otsikko3, otsikonMerkki;
+    QColor listamerkki, tehtava, tehty, tagi, paivays, linkki;
+    QColor lainaus, kommentti, huomio, koodi, koodinTausta, merkinta, erotin;
 };
 
-const Teema &teema();
+// Roolit värien muokkausta varten.
+struct Rooli {
+    const char *tunnus;
+    const char *nimi;
+    QColor Teema::*kentta;
+};
+const QList<Rooli> &roolit();
+
+const QList<Teema> &valmiitTeemat();
+const Teema &teema();                       // nykyinen (käyttäjän värimuutokset mukana)
+void asetaTeema(const Teema &t);
+Teema lataaTeema(const QString &tunnus);    // valmis teema + käyttäjän tallentamat värit
+QPalette sovelluksenPaletti(const Teema &t);

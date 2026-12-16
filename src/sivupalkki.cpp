@@ -8,9 +8,11 @@
 #include <QTextBlock>
 #include <QTreeWidget>
 
-Sivupalkki::Sivupalkki(Editori *editori, QWidget *parent)
-    : QTabWidget(parent), editori_(editori), otsikot_(new QTreeWidget(this)), opas_(new Editori(this))
+Sivupalkki::Sivupalkki(QWidget *parent)
+    : QTabWidget(parent), otsikot_(new QTreeWidget(this)), opas_(new Editori(this))
 {
+    setDocumentMode(true);
+    otsikot_->setFrameShape(QFrame::NoFrame);
     otsikot_->setHeaderHidden(true);
     otsikot_->setRootIsDecorated(true);
     otsikot_->setIndentation(14);
@@ -23,14 +25,23 @@ Sivupalkki::Sivupalkki(Editori *editori, QWidget *parent)
     addTab(opas_, QStringLiteral("Merkintäopas"));
 
     connect(otsikot_, &QTreeWidget::itemClicked, this, [this](QTreeWidgetItem *i) {
-        editori_->siirryLohkoon(i->data(0, Qt::UserRole).toInt());
+        if (editori_)
+            editori_->siirryLohkoon(i->data(0, Qt::UserRole).toInt());
     });
 
     // Päivitys pienellä viiveellä, ettei puuta rakenneta joka näppäilyllä.
     ajastin_.setSingleShot(true);
     ajastin_.setInterval(300);
     connect(&ajastin_, &QTimer::timeout, this, &Sivupalkki::paivitaOtsikot);
-    connect(editori_->document(), &QTextDocument::contentsChanged, &ajastin_, qOverload<>(&QTimer::start));
+}
+
+void Sivupalkki::asetaEditori(Editori *editori)
+{
+    disconnect(kytkenta_);
+    editori_ = editori;
+    if (editori_)
+        kytkenta_ = connect(editori_->document(), &QTextDocument::contentsChanged, &ajastin_,
+                            qOverload<>(&QTimer::start));
     paivitaOtsikot();
 }
 
@@ -45,6 +56,8 @@ void Sivupalkki::paivitaOtsikot()
 {
     static const QRegularExpression otsikko(QStringLiteral(R"(^(#{1,3}) (.*\S))"));
     otsikot_->clear();
+    if (!editori_)
+        return;
     QTreeWidgetItem *vanhemmat[3] = {nullptr, nullptr, nullptr};
     for (QTextBlock b = editori_->document()->begin(); b.isValid(); b = b.next()) {
         if (Korostin::koodissa(b))

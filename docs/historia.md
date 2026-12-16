@@ -1,5 +1,23 @@
 # Versiohistoria
 
+## v0.2.0 (16.12.2026): teemat ja välilehdet
+
+- **Teemat** (Näytä → Teema): Vaalea, Amber-pääte (Pumin musta pääte, lohkokursori, hehkuvat
+  reunat), 80-luvun neon, CGA (16 väriä, sininen sivupalkki ja koodilohko) ja **Nakkikioski**.
+  Teema värittää koko ikkunan (Fusion-tyyli). Valinta muistetaan.
+- **Värit…** (Näytä): jokaisen roolin värin voi vaihtaa itse, tallentuu teemakohtaisesti;
+  "Palauta teeman värit" palauttaa alkuperäiset.
+- **Kursorit:** viiva, lohko (Amber, CGA) ja **nakki** (Nakkikioski): nakki tirisee ja kärähtää,
+  kun kursori seisoo paikallaan (alkaa 20 s, täysin kärähtänyt 5 min), liike tuo tuoreen nakin.
+  Tallentamaton tiedosto: Nakkikioskissa ♨, muissa ●.
+- **Välilehdet:** useampi tiedosto auki. Ctrl+N / Ctrl+T uusi, Ctrl+W sulkee (kysyy
+  tallentamattomista), keskinappi sulkee, Ctrl+Tab / Ctrl+Shift+Tab ja Ctrl+PgDown / PgUp
+  vaihtavat, välilehtiä voi järjestää raahaamalla. Avaa voi valita monta tiedostoa, jo auki
+  oleva tiedosto vain valitaan. Tallenna kaikki: Ctrl+Alt+S.
+- **Istunto:** auki olleet (tallennetut) tiedostot avautuvat seuraavalla käynnistyksellä.
+- **Raahaus:** tiedostojen pudotus editoriin avaa ne välilehtiin.
+- Sivupalkin otsikot seuraavat valittua välilehteä.
+
 ## v0.1.0 (16.12.2026): korostus, listat, taulukot, sivupalkki
 
 - **Korostus** formaatin mukaan: otsikot (kolme tasoa, isommalla), listamerkit, tehtävät (tehty
