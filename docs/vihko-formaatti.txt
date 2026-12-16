@@ -35,7 +35,8 @@ Tyhjällä listarivillä painettu Enter lopettaa listan.
 
 ## Sisennys ja pitkät rivit
 
-Rivin alussa olevat tabit sisentävät rivin. Kun pitkä rivi rivittyy näytöllä usealle riville,
+Rivin alussa olevat tabit sisentävät rivin. Välilyönnit rivin alussa eivät ole sisennystä.
+Yhden tabin leveys on asetettavissa (oletus 4 merkkiä). Kun pitkä rivi rivittyy näytöllä usealle riville,
 jatkorivit sisennetään samaan kohtaan kuin rivin ensimmäinen rivi. Listarivillä jatkorivit
 asettuvat listamerkin jälkeisen tekstin kohdalle.
 	Esimerkiksi tämä rivi on sisennetty yhdellä tabilla, ja kun se on niin pitkä, että se rivittyy ikkunassa, jatkorivikin alkaa samasta kohdasta eikä vasemmasta reunasta.
@@ -60,7 +61,13 @@ Lajike	Väri	Korkeus
 Café au Lait	persikka	120 cm
 Bishop of Llandaff	punainen	90 cm
 
-Rivin alussa olevat tabit ovat sisennystä, eivät soluja.
+Rivin alussa olevat tabit ovat sisennystä, eivät soluja. Taulukkolohkon rivien sisennys on
+sama; sisennyksen muuttuminen aloittaa uuden taulukon. Sarakkeiden leveys tulee sisällöstä,
+ei tabin leveysasetuksesta (asetus määrää vain sarakkeiden välisen vähimmäisraon).
+Listarivi voi olla taulukon rivi, jolloin listamerkki on osa ensimmäistä solua:
+- Café au Lait	persikka
+- Bishop of Llandaff	punainen
+Liian pitkä taulukkorivi rivittyy kuten muutkin rivit (jatko sisennyksen kohdalta).
 Taulukon voi liittää sellaisenaan Exceliin.
 
 ## Tagit, päivämäärät ja linkit
