@@ -19,4 +19,4 @@
   otsikot neonkyltin punainen ja keltainen hehkulla, tagit sinapinkeltainen,
   TODO ja !! ketsupinpunainen, tehtävät ja tehdyt kurkkusalaatin vihreä,
   kommentit paahdetun sipulin ruskea, erotinviiva hintataulun reunus.
-  Mahdollinen lisä: kursori kuin paistolevyn kärähtänyt nakki.
+  Kursori kuin paistolevyllä kärähtänyt nakki (kehittäjä 16.12.2026: "hyvä", mukaan teemaan).
