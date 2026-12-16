@@ -1,5 +1,16 @@
 # Versiohistoria
 
+## v0.5.0 (16.12.2026): yhteinen teemaluettelo
+
+- Yhteinen teemaluettelo (kehittäjä 16.12.2026: "yhteinen teemaluettelo ok, hyvä idea"): samat teemat samoilla tunnuksilla Vihkossa, Kotiruudussa ja Ullakossa
+  (src/teemat.*, yhteinen tiedosto).
+- Uudet teemat: Tumma, Paperi, Solarized vaalea, Solarized tumma, Nord, C64 ja Vihreä fosfori.
+  Ne lasketaan yhteisen teeman perussävyistä ja rooliväreistä (otsikot linkkiväristä, tagit,
+  tehtävät ja TODO tilaväreistä). Valinta ja hakuosuma mukautuvat kontrastiin.
+- Vihkon omat teemat (Vaalea, Amber-pääte, 80-luvun neon, CGA, Nakkikioski) ennallaan, samoin
+  itse muokatut värit (Näytä → Värit…) kaikille teemoille.
+- Testi teematLuettavia: jokaisessa teemassa teksti 4.5:1 ja merkinnät 3:1 taustaa vasten.
+
 ## v0.4.0 (16.12.2026): automaattitallennus, varmuuskopiot, rivikomennot ja muutosloki
 
 - **Automaattinen tallennus** (Tiedosto → Automaattinen tallennus, oletus päällä): tallentaa

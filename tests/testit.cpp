@@ -1,3 +1,6 @@
+#include "teema.h"
+#include "teemat.h"
+#include <QSet>
 #include "editori.h"
 #include "sisennys.h"
 #include "taulukko.h"
@@ -18,6 +21,28 @@
 class Testit : public QObject {
     Q_OBJECT
 private slots:
+    void teematLuettavia()
+    {
+        // Yhteinen teemaluettelo (v0.5.0): jokainen teema luettava (WCAG: teksti 4.5:1, merkinnät 3:1).
+        QSet<QString> tunnukset;
+        for (const Teema &t : valmiitTeemat()) {
+            QVERIFY2(!tunnukset.contains(t.tunnus), qPrintable(t.tunnus));
+            tunnukset.insert(t.tunnus);
+            const auto tarkista = [&](const QColor &a, const QColor &b, double min, const char *mika) {
+                const double k = teemat::kontrasti(a, b);
+                QVERIFY2(k >= min, qPrintable(QStringLiteral("%1 %2: %3").arg(t.tunnus, QLatin1String(mika)).arg(k, 0, 'f', 2)));
+            };
+            tarkista(t.teksti, t.tausta, 4.5, "teksti");
+            tarkista(t.valinnanTeksti, t.valinta, 4.5, "valinta");
+            tarkista(t.paneelinTeksti, t.paneeli, 4.5, "paneeli");
+            tarkista(t.teksti, t.hakuosuma, 3.0, "hakuosuma");
+            for (const QColor &c : {t.otsikko1, t.otsikko2, t.otsikko3, t.tagi, t.tehtava, t.linkki, t.huomio, t.paivays, t.listamerkki})
+                tarkista(c, t.tausta, 3.0, "merkintä");
+        }
+        QCOMPARE(tunnukset.size(), teemat::kaikki().size());
+        QVERIFY(tunnukset.contains(QStringLiteral("vaalea")) && tunnukset.contains(QStringLiteral("nord")));
+    }
+
     void sisennys_data()
     {
         QTest::addColumn<QString>("rivi");

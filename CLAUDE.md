@@ -10,5 +10,6 @@ Lue ennen muutoksia [docs/suunnitelma.md](docs/suunnitelma.md) ja
 - **Ei tuhoja huomaamatta:** tallentamattomista muutoksista kysytään aina ennen sulkemista.
   Automaattitallennus (v0.4.0, voi kytkeä pois) tallentaa nimetyt tiedostot itse, mutta silloin
   jokaisesta tallennuksesta jää varmuuskopio (docs/varmuuskopiot.md). Nimetön tiedosto kysytään aina.
+- **Teemat:** src/teemat.* on yhteinen tiedosto Kotiruudun ja Ullakon kanssa (pidä samana kaikissa).
 - **Työtapa:** kehittäjän ideoita ei toteuteta heti, vaan ne kirjataan tiedostoon
   [docs/tiekartta.md](docs/tiekartta.md), ja toteutetaan vasta luvalla. Bugit saa korjata heti.

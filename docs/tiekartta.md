@@ -2,7 +2,7 @@
 
 ## 1. Työn alla nyt
 
-- v0.4.0 testattavana ([historia.md](historia.md)).
+- v0.5.0 testattavana ([historia.md](historia.md)): yhteinen teemaluettelo.
 
 ## 2. Seuraavaksi
 

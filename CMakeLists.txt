@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Vihko VERSION 0.4.0 LANGUAGES CXX)
+project(Vihko VERSION 0.5.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,7 @@ add_library(vihko_ydin STATIC
     src/tiedosto.cpp src/tiedosto.h
     src/editori.cpp src/editori.h
     src/korostin.cpp src/korostin.h src/teema.cpp src/teema.h
+    src/teemat.cpp src/teemat.h
     src/taulukko.cpp src/taulukko.h
     src/varmuus.cpp src/varmuus.h
 )

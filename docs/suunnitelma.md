@@ -50,5 +50,9 @@ sen toimivuus ratkaisee editorikomponentin valinnan.
   helposti. Teemamoottori kuten Pumissa: jokaisella merkintätyypillä (otsikko 1–3, tagi,
   tehtävä, kommentti, TODO…) on roolivärinsä, ja käyttäjä voi vaihtaa jokaisen värin itse.
   Teemoja ainakin: Amber-pääte, 80-luvun neon, CGA, vaalea, **Nakkikioski** (ks. tiekartta).
+- ✅ *Tehty v0.5.0:* **Yhteinen teemaluettelo (kehittäjä 16.12.2026: "yhteinen teemaluettelo ok, hyvä idea").** src/teemat.* on yhteinen tiedosto Kotiruudun ja Ullakon kanssa
+  (pidä samana kaikissa). Vihkon omat käsin tehdyt teemat käytetään sellaisenaan; muut lasketaan
+  perussävyistä (`johda` teema.cpp:ssä). Uusi teema lisätään yhteiseen tiedostoon, jolloin se tulee
+  kaikkiin kolmeen ohjelmaan. Vihkon "vaalea" on yhteisen luettelon "light".
 - ✅ *Tehty v0.3.0:* Tiedostoliitos .txt-tiedostoihin (scripts/liitos.ps1) ja yksi Vihko kerrallaan.
 - ✅ *Tehty v0.3.0:* Etsi ja korvaa, Siirry riville, tilarivi, zoomaus, viimeisimmät tiedostot.

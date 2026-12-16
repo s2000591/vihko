@@ -1,5 +1,7 @@
 #include "teema.h"
+#include "teemat.h"
 
+#include <QHash>
 #include <QSettings>
 
 namespace {
@@ -96,6 +98,57 @@ Teema nakkikioski()
     return t;
 }
 
+// Yhteinen teemaluettelo (v0.5.0, kehittäjä 16.12.2026): samat teemat kuin Kotiruudussa ja
+// Ullakossa (teemat.h, yhteinen tiedosto). Vihkon omat käsin tehdyt teemat käytetään sellaisenaan;
+// muut lasketaan yhteisen teeman perussävyistä ja rooliväreistä.
+Teema johda(const teemat::Teema &y, const QString &nimi)
+{
+    using teemat::kontrasti;
+    using teemat::Rooli;
+    using teemat::sekoita;
+    const auto rooli = [&y](Rooli r) { return teemat::rooliVari(y, r); };
+    const bool yksivari = y.roolit.isEmpty();
+    Teema t;
+    t.tunnus = y.id;
+    t.nimi = nimi;
+    t.kursori = yksivari || y.id == QLatin1String("c64") ? Teema::Lohko : Teema::Viiva;
+    t.hehku = yksivari;
+    t.tausta = y.pohja;
+    t.teksti = y.teksti;
+    // Valinta: korostusväriä pohjaan niin paljon kuin tekstin kontrasti sallii.
+    double s = y.tumma ? 0.45 : 0.3;
+    while (s > 0.1 && kontrasti(y.teksti, sekoita(y.pohja, y.korostus, s)) < 4.5)
+        s -= 0.03;
+    t.valinta = sekoita(y.pohja, y.korostus, s);
+    t.valinnanTeksti = y.teksti;
+    t.kursorinVari = yksivari ? y.kirkas : rooli(Rooli::Linkki);
+    t.paneeli = y.tausta;
+    t.paneelinTeksti = y.teksti;
+    t.hehkunVari = yksivari ? y.teksti : y.korostus;
+    t.otsikko1 = yksivari ? y.kirkas : rooli(Rooli::Linkki);
+    t.otsikko2 = yksivari ? y.kirkas : sekoita(rooli(Rooli::Linkki), y.teksti, 0.3);
+    t.otsikko3 = yksivari ? y.teksti : sekoita(rooli(Rooli::Linkki), y.teksti, 0.55);
+    t.otsikonMerkki = y.himmea;
+    t.listamerkki = rooli(Rooli::Paivitys);
+    t.tehtava = rooli(Rooli::Onnistui);
+    t.tehty = y.himmea;
+    t.tagi = rooli(Rooli::Kaynnissa);
+    t.paivays = yksivari ? y.teksti : sekoita(rooli(Rooli::Virhe), rooli(Rooli::Linkki), 0.5);
+    t.linkki = rooli(Rooli::Linkki);
+    t.lainaus = sekoita(y.teksti, y.pohja, 0.25);
+    t.kommentti = y.himmea;
+    t.huomio = rooli(Rooli::Virhe);
+    t.koodi = sekoita(y.teksti, y.himmea, 0.2);
+    t.koodinTausta = sekoita(y.pohja, y.tausta, 0.7);
+    t.merkinta = y.himmea;
+    t.erotin = sekoita(y.himmea, y.pohja, 0.4);
+    double h = y.tumma ? 0.35 : 0.4;
+    while (h > 0.1 && kontrasti(y.teksti, sekoita(y.pohja, rooli(Rooli::Kaynnissa), h)) < 4.0)
+        h -= 0.03;
+    t.hakuosuma = sekoita(y.pohja, rooli(Rooli::Kaynnissa), h);
+    return t;
+}
+
 Teema &nykyinen()
 {
     static Teema t = vaalea();
@@ -138,7 +191,30 @@ const QList<Rooli> &roolit()
 
 const QList<Teema> &valmiitTeemat()
 {
-    static const QList<Teema> t{vaalea(), amber(), neon(), cga(), nakkikioski()};
+    // Järjestys yhteisestä luettelosta. Light on Vihkossa "vaalea" (tunnus säilyy asetuksissa).
+    static const QList<Teema> t = [] {
+        const QList<Teema> omat{vaalea(), amber(), neon(), cga(), nakkikioski()};
+        const QHash<QString, QString> nimet{
+            {QStringLiteral("dark"), QStringLiteral("Tumma")},
+            {QStringLiteral("paper"), QStringLiteral("Paperi")},
+            {QStringLiteral("solarized-light"), QStringLiteral("Solarized vaalea")},
+            {QStringLiteral("solarized-dark"), QStringLiteral("Solarized tumma")},
+            {QStringLiteral("green"), QStringLiteral("Vihreä fosfori")},
+        };
+        QList<Teema> l;
+        for (const teemat::Teema &y : teemat::kaikki()) {
+            const QString oma = y.id == QLatin1String("light") ? QStringLiteral("vaalea") : y.id;
+            bool loytyi = false;
+            for (const Teema &o : omat)
+                if (o.tunnus == oma) {
+                    l.append(o);
+                    loytyi = true;
+                }
+            if (!loytyi)
+                l.append(johda(y, nimet.value(y.id, y.nimi)));
+        }
+        return l;
+    }();
     return t;
 }
 
