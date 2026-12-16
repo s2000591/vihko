@@ -265,7 +265,7 @@ private slots:
     void taulukonRivitSamatTabit()
     {
         Editori e;
-        e.asetaTeksti(QStringLiteral("a\tbb\nccc\td\n\nmuu\tx"));
+        e.asetaTeksti(QStringLiteral("a\tbb\nccc\td\n\npidempi muu\tx"));
         const QTextBlock r1 = e.document()->findBlockByNumber(0);
         const QTextBlock r2 = e.document()->findBlockByNumber(1);
         const QTextBlock r4 = e.document()->findBlockByNumber(3);
