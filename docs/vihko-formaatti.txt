@@ -65,9 +65,8 @@ Taulukon voi liittää sellaisenaan Exceliin.
 
 ## Tagit, päivämäärät ja linkit
 
-Tagi on @ ja sana: @daaliat @vihko
-Tagiksi tulkitaan vain rivin alussa tai välilyönnin jälkeen oleva @, joten
-sähköpostiosoitteet (nimi@posti.fi) eivät ole tageja.
+Tagi on kaksi plusmerkkiä ja sana: ++daaliat ++vihko
+Tagiksi tulkitaan vain rivin alussa tai välilyönnin jälkeen oleva ++, jota seuraa kirjain.
 Päivämäärät tunnistetaan muodoissa 16.12.2026 ja 2026-12-16 (myös rivin alussa,
 pelkkänä korostuksena).
 Linkit alkavat http:// tai https://, esim. https://github.com/s2000591/vihko
@@ -93,7 +92,7 @@ Merkit toimivat vain sanan alussa ja lopussa, joten esim. tiedosto_nimi.txt jä�
 ## Koodilohko
 
 ```
-Kolmen heittomerkin välissä # mitään ei korosteta, @ei tageja, ei **lihavointia**.
+Kolmen heittomerkin välissä # mitään ei korosteta, ++ei tageja, ei **lihavointia**.
 Tabit näkyvät tavallisina tabeina.
 ```
 
@@ -101,7 +100,7 @@ Tabit näkyvät tavallisina tabeina.
 
 ## Päätökset 16.12.2026
 
-[x] Tagin merkki on @ (ei #, jotta tagi ja otsikko eivät sekoitu).
+[x] Tagin merkki on ++ (ei #, jotta tagi ja otsikko eivät sekoitu; kaksi merkkiä, jotta ei sekoitu tavalliseen tekstiin).
 [x] Tekstin sisäinen korostus: kyllä.
 [x] Koodilohko: kyllä.
 [x] Kolme otsikkotasoa riittää.
