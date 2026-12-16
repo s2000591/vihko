@@ -46,5 +46,21 @@ TODO ja !! huomioksi
 ```
 koodi: ei korostusta
 ```
+
+## Haku ja siirtyminen
+Ctrl+F	etsi
+Ctrl+H	korvaa
+F3	seuraava
+Shift+F3	edellinen
+Ctrl+G	riville
+Esc	sulje haku
+
+## Näkymä
+Ctrl+M	taita osio
+Ctrl+Shift+M	kaikki
+Ctrl++	suurenna
+Ctrl+-	pienennä
+Ctrl+Num 0	koko 100 %
+F9	sivupalkki
 )";
 }

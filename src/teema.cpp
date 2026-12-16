@@ -17,6 +17,7 @@ Teema vaalea()
     t.paivays = c("#6b46c1"); t.linkki = c("#2b6cb0"); t.lainaus = c("#5f6b7a"); t.kommentti = c("#9aa0a6");
     t.huomio = c("#c53030"); t.koodi = c("#4a5568"); t.koodinTausta = c("#f0f1f3"); t.merkinta = c("#b8bec6");
     t.erotin = c("#cbd5e0");
+    t.hakuosuma = c("#ffe98a");
     return t;
 }
 
@@ -35,6 +36,7 @@ Teema amber()
     t.paivays = c("#f0b860"); t.linkki = c("#ffd27a"); t.lainaus = c("#b88a3a"); t.kommentti = c("#7d6030");
     t.huomio = c("#fff0b0"); t.koodi = c("#d99a30"); t.koodinTausta = c("#1a1409"); t.merkinta = c("#5e4515");
     t.erotin = c("#6b4c12");
+    t.hakuosuma = c("#4d3300");
     return t;
 }
 
@@ -51,6 +53,7 @@ Teema neon()
     t.paivays = c("#9d7bff"); t.linkki = c("#2de2e6"); t.lainaus = c("#a99bd0"); t.kommentti = c("#6f5f95");
     t.huomio = c("#ff2a6d"); t.koodi = c("#b8f5ff"); t.koodinTausta = c("#1e1236"); t.merkinta = c("#5d4a85");
     t.erotin = c("#ff3fa4");
+    t.hakuosuma = c("#6b1f73");
     return t;
 }
 
@@ -68,6 +71,7 @@ Teema cga()
     t.paivays = c("#55ffff"); t.linkki = c("#55ffff"); t.lainaus = c("#aaaaaa"); t.kommentti = c("#00aaaa");
     t.huomio = c("#ff5555"); t.koodi = c("#ffffff"); t.koodinTausta = c("#0000aa"); t.merkinta = c("#aa00aa");
     t.erotin = c("#55ffff");
+    t.hakuosuma = c("#aa5500");
     return t;
 }
 
@@ -88,6 +92,7 @@ Teema nakkikioski()
     t.paivays = c("#9fb3c8"); t.linkki = c("#ffd23f"); t.lainaus = c("#a8b0b8"); t.kommentti = c("#9a7450");
     t.huomio = c("#e8321f"); t.koodi = c("#c8d0d8"); t.koodinTausta = c("#1a1f2b"); t.merkinta = c("#4a5263");
     t.erotin = c("#c9a227");
+    t.hakuosuma = c("#9c1d12");
     return t;
 }
 
@@ -126,6 +131,7 @@ const QList<Rooli> &roolit()
         {"koodinTausta", "Koodin tausta", &Teema::koodinTausta},
         {"merkinta", "Merkit (** _ ```)", &Teema::merkinta},
         {"erotin", "Erotinviiva", &Teema::erotin},
+        {"hakuosuma", "Hakuosumat", &Teema::hakuosuma},
     };
     return r;
 }

@@ -1,11 +1,11 @@
 cmake_minimum_required(VERSION 3.21)
-project(Vihko VERSION 0.2.0 LANGUAGES CXX)
+project(Vihko VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Test)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Network Test)
 
 add_library(vihko_ydin STATIC
     src/sisennys.cpp src/sisennys.h
@@ -19,8 +19,8 @@ target_link_libraries(vihko_ydin PUBLIC Qt6::Widgets)
 
 add_library(vihko_ikkuna STATIC
     src/paaikkuna.cpp src/paaikkuna.h src/versio.h
-    src/sivupalkki.cpp src/sivupalkki.h src/opas.h src/asiakirja.h src/hehkukehys.cpp src/hehkukehys.h)
-target_link_libraries(vihko_ikkuna PUBLIC vihko_ydin)
+    src/sivupalkki.cpp src/sivupalkki.h src/hakupalkki.cpp src/hakupalkki.h src/yksiinstanssi.cpp src/yksiinstanssi.h src/opas.h src/asiakirja.h src/hehkukehys.cpp src/hehkukehys.h)
+target_link_libraries(vihko_ikkuna PUBLIC vihko_ydin Qt6::Network)
 
 add_executable(Vihko WIN32 src/main.cpp)
 target_link_libraries(Vihko PRIVATE vihko_ikkuna)

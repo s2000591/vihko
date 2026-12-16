@@ -2,12 +2,12 @@
 
 ## 1. Työn alla nyt
 
-- v0.2.0 testattavana ([historia.md](historia.md)).
+- v0.3.0 testattavana ([historia.md](historia.md)).
 
 ## 2. Seuraavaksi
 
-- Palautteen mukaan. Suunnitelman "Myöhemmin"-lista: osion taittaminen, tiedostoliitos
-  ([suunnitelma.md](suunnitelma.md)).
+- Palautteen mukaan. Muutosjonossa odottavat automaattitallennus ja varmuuskopiot sekä
+  taulukon solun sisäinen rivitys.
 
 ## 3. Muutosjono (uudet ideat)
 
@@ -40,4 +40,4 @@
 
 ### Nakkikioskin ideat, joita ei vielä tehty
 
-- Hakutulokset ketsupinpunaisina (kun haku tulee).
+- ✅ *Tehty v0.3.0:* Hakutulokset ketsupinpunaisina.

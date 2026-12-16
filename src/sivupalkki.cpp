@@ -28,6 +28,11 @@ Sivupalkki::Sivupalkki(QWidget *parent)
         if (editori_)
             editori_->siirryLohkoon(i->data(0, Qt::UserRole).toInt());
     });
+    // Tuplaklikkaus taittaa tai avaa osion (v0.3.0).
+    connect(otsikot_, &QTreeWidget::itemDoubleClicked, this, [this](QTreeWidgetItem *i) {
+        if (editori_)
+            editori_->vaihdaTaitto(i->data(0, Qt::UserRole).toInt());
+    });
 
     // Päivitys pienellä viiveellä, ettei puuta rakenneta joka näppäilyllä.
     ajastin_.setSingleShot(true);

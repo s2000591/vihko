@@ -43,11 +43,12 @@ sen toimivuus ratkaisee editorikomponentin valinnan.
 
 ## Myöhemmin
 
-- Otsikon alla olevan osion taittaminen kiinni.
+- ✅ *Tehty v0.3.0:* Otsikon alla olevan osion taittaminen kiinni.
 - ✅ *Tehty v0.2.0:* Useampi tiedosto välilehdillä.
 - ✅ *Tehty v0.2.0:* **Teemat ja valittavat värit Pumin tyyliin** (kehittäjä 16.12.2026): Vihkon voi halutessa
   tehdä Pumin näköiseksi (musta 80-luvun pääte, amber, hehkuvat reunat), jos se onnistuu
   helposti. Teemamoottori kuten Pumissa: jokaisella merkintätyypillä (otsikko 1–3, tagi,
   tehtävä, kommentti, TODO…) on roolivärinsä, ja käyttäjä voi vaihtaa jokaisen värin itse.
   Teemoja ainakin: Amber-pääte, 80-luvun neon, CGA, vaalea, **Nakkikioski** (ks. tiekartta).
-- Tiedostoliitos .txt-tiedostoihin.
+- ✅ *Tehty v0.3.0:* Tiedostoliitos .txt-tiedostoihin (scripts/liitos.ps1) ja yksi Vihko kerrallaan.
+- ✅ *Tehty v0.3.0:* Etsi ja korvaa, Siirry riville, tilarivi, zoomaus, viimeisimmät tiedostot.

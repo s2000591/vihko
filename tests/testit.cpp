@@ -300,6 +300,164 @@ private slots:
         QCOMPARE(e.teksti(), QString());
     }
 
+    // --- Haku (v0.3.0) ---
+
+    void haku()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("Kissa ja kissa\nkissanpentu KISSA"));
+        Haku h{QStringLiteral("kissa")};
+        QCOMPARE(e.osumat(h).size(), 4);
+        h.kokoSana = true;
+        QCOMPARE(e.osumat(h).size(), 3);   // ei kissanpentua
+        h.isot = true;
+        QCOMPARE(e.osumat(h).size(), 1);
+        h = Haku{QStringLiteral("kissa")};
+        QVERIFY(e.etsi(h));
+        QCOMPARE(e.textCursor().selectionStart(), 0);
+        QCOMPARE(e.valitunOsumanNumero(h), 1);
+        QVERIFY(e.etsi(h));
+        QCOMPARE(e.valitunOsumanNumero(h), 2);
+        QVERIFY(e.etsi(h, true));   // taakse
+        QCOMPARE(e.valitunOsumanNumero(h), 1);
+        QVERIFY(e.etsi(h, true));   // kierto loppuun
+        QCOMPARE(e.valitunOsumanNumero(h), 4);
+        QVERIFY(e.etsi(h));         // kierto alkuun
+        QCOMPARE(e.valitunOsumanNumero(h), 1);
+        QVERIFY(!e.etsi(Haku{QStringLiteral("koira")}));
+        QVERIFY(!e.document()->isModified());
+    }
+
+    void korvaaKaikkiYksiKumoaminen()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("- a\n- a ja a\n\tb\ta"));
+        QCOMPARE(e.korvaaKaikki(Haku{QStringLiteral("a")}, QStringLiteral("aa")), 5);   // korvausta ei korvata uudelleen
+        QCOMPARE(e.teksti(), QStringLiteral("- aa\n- aa jaa aa\n\tb\taa"));
+        e.kumoa();
+        QCOMPARE(e.teksti(), QStringLiteral("- a\n- a ja a\n\tb\ta"));
+        QVERIFY(!e.document()->isUndoAvailable());
+    }
+
+    void korvaaYksi()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("x y x"));
+        const Haku h{QStringLiteral("x")};
+        QVERIFY(!e.korvaa(h, QStringLiteral("z")));   // ensin valitaan osuma
+        QVERIFY(e.korvaa(h, QStringLiteral("z")));
+        QCOMPARE(e.teksti(), QStringLiteral("z y x"));
+        QCOMPARE(e.valitunOsumanNumero(h), 1);         // seuraava valittuna
+    }
+
+    void siirryRiville()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("a\nb\nc"));
+        e.siirryRiville(3);
+        QCOMPARE(e.textCursor().blockNumber(), 2);
+        e.siirryRiville(99);
+        QCOMPARE(e.textCursor().blockNumber(), 2);
+        e.siirryRiville(0);
+        QCOMPARE(e.textCursor().blockNumber(), 0);
+    }
+
+    // --- Taittaminen ---
+
+    void taittaminen()
+    {
+        Editori e;
+        const QString t = QStringLiteral("# A\na1\n## A.1\na2\n# B\nb1");
+        e.asetaTeksti(t);
+        auto nakyy = [&e](int n) { return e.document()->findBlockByNumber(n).isVisible(); };
+        e.vaihdaTaitto(0);
+        QVERIFY(e.onTaitettu(0));
+        QVERIFY(!nakyy(1) && !nakyy(2) && !nakyy(3));
+        QVERIFY(nakyy(4) && nakyy(5));
+        QCOMPARE(e.teksti(), t);                 // tiedosto ennallaan
+        QVERIFY(!e.document()->isModified());
+        QVERIFY(!e.document()->isUndoAvailable());
+
+        // Alaotsikon taitto: vain sen osio.
+        e.vaihdaTaitto(0);
+        e.vaihdaTaitto(2);
+        QVERIFY(nakyy(1) && nakyy(2) && !nakyy(3) && nakyy(4));
+
+        // Haku taitetusta osiosta avaa sen.
+        QVERIFY(e.etsi(Haku{QStringLiteral("a2")}));
+        QVERIFY(nakyy(3));
+        QVERIFY(!e.onTaitettu(2));
+
+        e.taitaKaikki(true);
+        QVERIFY(!nakyy(1) && !nakyy(5) && nakyy(0) && nakyy(4));
+        QVERIFY(e.textCursor().block().isVisible());
+        e.taitaKaikki(false);
+        for (int i = 0; i < 6; ++i)
+            QVERIFY(nakyy(i));
+    }
+
+    void taitonTyhjatRivitNakyviin()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("# A\na1\n\n\n# B"));
+        e.vaihdaTaitto(0);
+        auto nakyy = [&e](int n) { return e.document()->findBlockByNumber(n).isVisible(); };
+        QVERIFY(!nakyy(1));
+        QVERIFY(nakyy(2) && nakyy(3) && nakyy(4));
+    }
+
+    void taitettuOtsikkoPoistuu()
+    {
+        // Kun otsikkomerkki poistetaan, piilotetut rivit tulevat näkyviin.
+        Editori e;
+        e.asetaTeksti(QStringLiteral("# A\na1\na2"));
+        e.vaihdaTaitto(0);
+        QTextCursor c(e.document());
+        c.deleteChar();   // "#" pois
+        QCoreApplication::processEvents();
+        QVERIFY(e.document()->findBlockByNumber(1).isVisible());
+        e.kumoa();
+        QCOMPARE(e.teksti(), QStringLiteral("# A\na1\na2"));
+    }
+
+    void kursoriOhittaaTaiton()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("# A\na1\na2\n# B"));
+        e.vaihdaTaitto(0);
+        QTextCursor c(e.document());
+        c.movePosition(QTextCursor::EndOfBlock);
+        e.setTextCursor(c);
+        e.moveCursor(QTextCursor::Right);   // otsikon lopusta eteenpäin: seuraava näkyvä rivi
+        QCOMPARE(e.textCursor().blockNumber(), 3);
+        e.moveCursor(QTextCursor::Left);
+        QCOMPARE(e.textCursor().blockNumber(), 0);
+    }
+
+    // --- Zoomaus ---
+
+    void zoomausSailyttaaKumoamisen()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("\tpitkä sisennetty rivi"));
+        QTextCursor c(e.document());
+        c.movePosition(QTextCursor::End);
+        c.insertText(QStringLiteral(" lisää"));
+        QCoreApplication::processEvents();
+        const qreal ennen = e.document()->firstBlock().blockFormat().leftMargin();
+        QFont f = e.font();
+        f.setPointSizeF(f.pointSizeF() * 2);
+        e.asetaZoomFontti(f);
+        const qreal jalkeen = e.document()->firstBlock().blockFormat().leftMargin();
+        QVERIFY(jalkeen > ennen * 1.5);
+        QVERIFY(e.document()->isUndoAvailable());   // historia säilyi
+        e.kumoa();
+        QCOMPARE(e.teksti(), QStringLiteral("\tpitkä sisennetty rivi"));
+        QCoreApplication::processEvents();
+        // Sisennys vastaa yhä nykyistä fonttia.
+        QVERIFY(qAbs(e.document()->firstBlock().blockFormat().leftMargin() - jalkeen) < 0.5);
+    }
+
     // --- Taulukot ---
 
     void sarakkeet()

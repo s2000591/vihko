@@ -1,5 +1,6 @@
 #include "paaikkuna.h"
 #include "asiakirja.h"
+#include "hakupalkki.h"
 #include "hehkukehys.h"
 #include "sivupalkki.h"
 #include "teema.h"
@@ -17,6 +18,8 @@
 #include <QFontDatabase>
 #include <QFontDialog>
 #include <QFormLayout>
+#include <QInputDialog>
+#include <QLabel>
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QMouseEvent>
@@ -25,6 +28,7 @@
 #include <QScrollArea>
 #include <QSettings>
 #include <QSplitter>
+#include <QStatusBar>
 #include <QTabBar>
 #include <QTabWidget>
 #include <QVBoxLayout>
@@ -37,8 +41,16 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
     valilehdet_->setMovable(true);
     valilehdet_->tabBar()->installEventFilter(this);   // keskinapin klikkaus sulkee
     sivupalkki_ = new Sivupalkki;
+    hakupalkki_ = new Hakupalkki;
 
-    editorinKehys_ = new Hehkukehys(valilehdet_);
+    // Editorin alue: välilehdet ja niiden alla hakupalkki (piilossa, kunnes Ctrl+F).
+    auto *editorinAlue = new QWidget;
+    auto *alueenAsettelu = new QVBoxLayout(editorinAlue);
+    alueenAsettelu->setContentsMargins(0, 0, 0, 0);
+    alueenAsettelu->setSpacing(0);
+    alueenAsettelu->addWidget(valilehdet_, 1);
+    alueenAsettelu->addWidget(hakupalkki_);
+    editorinKehys_ = new Hehkukehys(editorinAlue);
     palkinKehys_ = new Hehkukehys(sivupalkki_);
     jako_ = new QSplitter(this);
     jako_->addWidget(editorinKehys_);
@@ -56,11 +68,29 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
     if (asetukset.contains(QStringLiteral("fontti")))
         fontti_.fromString(asetukset.value(QStringLiteral("fontti")).toString());
     tabinLeveys_ = asetukset.value(QStringLiteral("tabinLeveys"), 4).toInt();
+    zoom_ = qBound(50, asetukset.value(QStringLiteral("zoomaus"), 100).toInt(), 300);
+
+    // Tilarivi (v0.3.0).
+    sijainti_ = new QLabel;
+    sanat_ = new QLabel;
+    muoto_ = new QLabel;
+    zoomTila_ = new QLabel;
+    for (QLabel *l : {sanat_, muoto_, zoomTila_})
+        statusBar()->addPermanentWidget(l);
+    statusBar()->addWidget(sijainti_);
+    statusBar()->setSizeGripEnabled(false);
+    sanaAjastin_ = new QTimer(this);
+    sanaAjastin_->setSingleShot(true);
+    sanaAjastin_->setInterval(300);
+    connect(sanaAjastin_, &QTimer::timeout, this, &Paaikkuna::paivitaSanat);
 
     connect(valilehdet_, &QTabWidget::tabCloseRequested, this, &Paaikkuna::suljeValilehti);
     connect(valilehdet_, &QTabWidget::currentChanged, this, [this] {
         sivupalkki_->asetaEditori(nykyinen());
+        hakupalkki_->asetaEditori(nykyinen());
         paivitaNimet();
+        paivitaTila();
+        paivitaSanat();
         if (nykyinen())
             nykyinen()->setFocus();
     });
@@ -72,6 +102,8 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
     });
     uusi->setShortcuts({QKeySequence::New, QKeySequence(QStringLiteral("Ctrl+T"))});
     tiedosto->addAction(QStringLiteral("&Avaa…"), QKeySequence::Open, this, &Paaikkuna::avaaDialogi);
+    viimeisimmat_ = tiedosto->addMenu(QStringLiteral("&Viimeisimmät"));
+    connect(viimeisimmat_, &QMenu::aboutToShow, this, &Paaikkuna::rakennaViimeisimmat);
     tiedosto->addAction(QStringLiteral("&Tallenna"), QKeySequence::Save, this, [this] { tallenna(nykyinen()); });
     tiedosto->addAction(QStringLiteral("Tallenna &nimellä…"), QKeySequence(QStringLiteral("Ctrl+Shift+S")), this,
                         [this] { tallennaNimella(nykyinen()); });
@@ -97,6 +129,14 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
     QMenu *muokkaa = menuBar()->addMenu(QStringLiteral("&Muokkaa"));
     muokkaa->addAction(QStringLiteral("&Kumoa\tCtrl+Z"), this, komento(&Editori::kumoa));
     muokkaa->addAction(QStringLiteral("&Tee uudelleen\tCtrl+Y"), this, komento(&Editori::teeUudelleen));
+    muokkaa->addSeparator();
+    muokkaa->addAction(QStringLiteral("&Etsi…"), QKeySequence::Find, this, [this] { hakupalkki_->avaa(nykyinen(), false); });
+    muokkaa->addAction(QStringLiteral("&Korvaa…"), QKeySequence(QStringLiteral("Ctrl+H")), this,
+                       [this] { hakupalkki_->avaa(nykyinen(), true); });
+    muokkaa->addAction(QStringLiteral("Etsi &seuraava"), QKeySequence(Qt::Key_F3), this, [this] { hakupalkki_->seuraava(false); });
+    muokkaa->addAction(QStringLiteral("Etsi e&dellinen"), QKeySequence(Qt::SHIFT | Qt::Key_F3), this,
+                       [this] { hakupalkki_->seuraava(true); });
+    muokkaa->addAction(QStringLiteral("Siirry &riville…"), QKeySequence(QStringLiteral("Ctrl+G")), this, &Paaikkuna::siirryRiville);
     muokkaa->addSeparator();
     for (int t = 1; t <= 3; ++t)
         muokkaa->addAction(QStringLiteral("Otsikko &%1\tCtrl+%1").arg(t), this, [this, t] {
@@ -125,6 +165,23 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
     QAction *palkki = nakyma->addAction(QStringLiteral("&Sivupalkki"));
     palkki->setShortcut(QKeySequence(Qt::Key_F9));
     palkki->setCheckable(true);
+    nakyma->addSeparator();
+    nakyma->addAction(QStringLiteral("Taita / avaa &osio"), QKeySequence(QStringLiteral("Ctrl+M")), this, [this] {
+        if (nykyinen())
+            nykyinen()->vaihdaTaitto();
+    });
+    nakyma->addAction(QStringLiteral("Taita kaikki / avaa kaikki"), QKeySequence(QStringLiteral("Ctrl+Shift+M")), this, [this] {
+        if (nykyinen())
+            nykyinen()->taitaKaikki(!nykyinen()->onkoTaitettuja());
+    });
+    nakyma->addSeparator();
+    QAction *suurenna = nakyma->addAction(QStringLiteral("&Suurenna"), this, [this] { zoomaa(1); });
+    suurenna->setShortcuts({QKeySequence(Qt::CTRL | Qt::Key_Plus), QKeySequence(Qt::CTRL | Qt::Key_Equal)});
+    QAction *pienenna = nakyma->addAction(QStringLiteral("&Pienennä"), this, [this] { zoomaa(-1); });
+    pienenna->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_Minus));
+    // Ei Ctrl+Alt+0: suomalaisella näppäimistöllä se on AltGr+0 eli "}". Ctrl+0 on otsikon poisto.
+    nakyma->addAction(QStringLiteral("Alkuperäinen &koko"), QKeySequence(QKeyCombination(Qt::ControlModifier | Qt::KeypadModifier, Qt::Key_0)),
+                      this, [this] { zoomaa(0); });
     nakyma->addSeparator();
     QMenu *teemat = nakyma->addMenu(QStringLiteral("&Teema"));
     teemaValinnat_ = new QActionGroup(this);
@@ -179,6 +236,7 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
     asetaTeemaTunnuksella(asetukset.value(QStringLiteral("teema"), QStringLiteral("vaalea")).toString());
     asetaFontti(fontti_);
     uusiValilehti();
+    paivitaTila();
 }
 
 // --- Välilehdet ------------------------------------------------------------------------------
@@ -199,9 +257,18 @@ QList<Asiakirja *> Paaikkuna::asiakirjat() const
 Asiakirja *Paaikkuna::uusiValilehti()
 {
     auto *a = new Asiakirja;
-    a->setFont(fontti_);
+    a->setFont(zoomattuFontti());
     a->asetaTabinLeveys(tabinLeveys_);
     connect(a->document(), &QTextDocument::modificationChanged, this, &Paaikkuna::paivitaNimet);
+    connect(a, &Editori::zoomausPyynto, this, &Paaikkuna::zoomaa);
+    connect(a, &QTextEdit::cursorPositionChanged, this, [this, a] {
+        if (a == nykyinen())
+            paivitaTila();
+    });
+    connect(a, &QTextEdit::textChanged, this, [this, a] {
+        if (a == nykyinen())
+            sanaAjastin_->start();
+    });
     connect(a, &Editori::tiedostotPudotettu, this, [this](const QStringList &polut) {
         for (const QString &p : polut)
             avaa(p);
@@ -289,6 +356,7 @@ bool Paaikkuna::avaa(const QString &polku)
     for (Asiakirja *a : asiakirjat()) {
         if (!a->polku.isEmpty() && QFileInfo(a->polku).absoluteFilePath() == kanoninen) {
             valilehdet_->setCurrentWidget(a);   // jo auki
+            lisaaViimeisimpiin(kanoninen);
             return true;
         }
     }
@@ -304,6 +372,9 @@ bool Paaikkuna::avaa(const QString &polku)
     a->polku = kanoninen;
     valilehdet_->setCurrentWidget(a);
     paivitaNimet();
+    paivitaTila();
+    paivitaSanat();
+    lisaaViimeisimpiin(kanoninen);
     return true;
 }
 
@@ -352,6 +423,7 @@ bool Paaikkuna::kirjoita(Asiakirja *a, const QString &polku)
     a->polku = QFileInfo(polku).absoluteFilePath();
     a->document()->setModified(false);
     paivitaNimet();
+    lisaaViimeisimpiin(a->polku);
     return true;
 }
 
@@ -389,8 +461,114 @@ void Paaikkuna::asetaFontti(const QFont &f)
 {
     fontti_ = f;
     for (Asiakirja *a : asiakirjat())
-        a->setFont(f);
+        a->setFont(zoomattuFontti());
     sivupalkki_->asetaFontti(f);
+}
+
+QFont Paaikkuna::zoomattuFontti() const
+{
+    QFont f = fontti_;
+    if (zoom_ != 100 && f.pointSizeF() > 0)
+        f.setPointSizeF(f.pointSizeF() * zoom_ / 100.0);
+    return f;
+}
+
+void Paaikkuna::zoomaa(int askelia)
+{
+    // Ctrl++ / Ctrl+- / Ctrl+rulla: fonttikoko kaikissa välilehdissä, muistetaan.
+    static const QList<int> tasot{50, 60, 70, 80, 90, 100, 110, 120, 135, 150, 175, 200, 250, 300};
+    int i = 0;
+    while (i < tasot.size() - 1 && tasot[i] < zoom_)
+        ++i;
+    const int uusi = askelia == 0 ? 100 : tasot[qBound(0, i + askelia, int(tasot.size()) - 1)];
+    if (uusi == zoom_)
+        return;
+    zoom_ = uusi;
+    QSettings().setValue(QStringLiteral("zoomaus"), zoom_);
+    for (Asiakirja *a : asiakirjat())
+        a->asetaZoomFontti(zoomattuFontti());
+    paivitaTila();
+}
+
+// --- Tilarivi, siirtyminen ja viimeisimmät ---------------------------------------------------
+
+void Paaikkuna::paivitaTila()
+{
+    const Asiakirja *a = nykyinen();
+    if (!a)
+        return;
+    const QTextCursor c = a->textCursor();
+    sijainti_->setText(QStringLiteral("Rivi %1 / %2   Sarake %3")
+                           .arg(c.blockNumber() + 1)
+                           .arg(a->document()->blockCount())
+                           .arg(c.positionInBlock() + 1));
+    const char *merkisto = a->muoto.merkisto == TiedostonMuoto::Utf8      ? "UTF-8"
+                           : a->muoto.merkisto == TiedostonMuoto::Utf8Bom ? "UTF-8 (BOM)"
+                                                                          : "ANSI";
+    muoto_->setText(QStringLiteral("  %1 · %2  ").arg(QLatin1String(merkisto), a->muoto.crlf ? QStringLiteral("CRLF") : QStringLiteral("LF")));
+    zoomTila_->setText(QStringLiteral("%1 %").arg(zoom_));
+    zoomTila_->setToolTip(QStringLiteral("Suurenna Ctrl++, pienennä Ctrl+-, alkuperäinen Ctrl+Numpad 0"));
+}
+
+void Paaikkuna::paivitaSanat()
+{
+    const Asiakirja *a = nykyinen();
+    if (!a)
+        return;
+    const QString t = a->document()->toRawText();
+    int sanoja = 0;
+    bool sanassa = false;
+    for (const QChar ch : t) {
+        const bool kirjain = ch.isLetterOrNumber();
+        if (kirjain && !sanassa)
+            ++sanoja;
+        sanassa = kirjain || (sanassa && (ch == u'-' || ch == u'\''));
+    }
+    sanat_->setText(QStringLiteral("%1 %2").arg(QLocale(QLocale::Finnish).toString(sanoja), sanoja == 1 ? QStringLiteral("sana") : QStringLiteral("sanaa")));
+}
+
+void Paaikkuna::siirryRiville()
+{
+    Asiakirja *a = nykyinen();
+    if (!a)
+        return;
+    bool ok = false;
+    const int rivi = QInputDialog::getInt(this, QStringLiteral("Siirry riville"),
+                                          QStringLiteral("Rivi (1–%1):").arg(a->document()->blockCount()),
+                                          a->textCursor().blockNumber() + 1, 1, a->document()->blockCount(), 1, &ok);
+    if (ok)
+        a->siirryRiville(rivi);
+}
+
+void Paaikkuna::lisaaViimeisimpiin(const QString &polku)
+{
+    QSettings s;
+    QStringList l = s.value(QStringLiteral("viimeisimmat")).toStringList();
+    l.removeAll(polku);
+    l.prepend(polku);
+    while (l.size() > 12)
+        l.removeLast();
+    s.setValue(QStringLiteral("viimeisimmat"), l);
+}
+
+void Paaikkuna::rakennaViimeisimmat()
+{
+    viimeisimmat_->clear();
+    const QStringList l = QSettings().value(QStringLiteral("viimeisimmat")).toStringList();
+    int n = 0;
+    for (const QString &p : l) {
+        const bool olemassa = QFileInfo::exists(p);
+        const QString numero = n < 9 ? QStringLiteral("&%1  ").arg(n + 1) : QStringLiteral("    ");
+        QAction *a = viimeisimmat_->addAction(numero + QFileInfo(p).fileName() + QStringLiteral("   —   ") + QFileInfo(p).path(),
+                                              this, [this, p] { avaa(p); });
+        a->setEnabled(olemassa);
+        ++n;
+    }
+    if (l.isEmpty())
+        viimeisimmat_->addAction(QStringLiteral("(tyhjä)"))->setEnabled(false);
+    viimeisimmat_->addSeparator();
+    viimeisimmat_->addAction(QStringLiteral("Tyhjennä lista"), this, [] { QSettings().remove(QStringLiteral("viimeisimmat")); })
+        ->setEnabled(!l.isEmpty());
 }
 
 void Paaikkuna::valitseFontti()

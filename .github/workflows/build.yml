@@ -40,6 +40,17 @@ jobs:
           $k2 = $LASTEXITCODE
           Get-Content ikkunatestit.txt
           if ($k -ne 0 -or $k2 -ne 0) { exit 1 }
+      - name: Check scripts
+        shell: pwsh
+        # Skriptien jäsennys (liitos.ps1 ym. ajetaan vain kehittäjän koneella).
+        run: |
+          $virheet = $false
+          foreach ($f in Get-ChildItem scripts -Filter *.ps1) {
+            $e = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$e) | Out-Null
+            if ($e) { $e | ForEach-Object { Write-Host "$($f.Name): $_" }; $virheet = $true }
+          }
+          if ($virheet) { exit 1 }
       - name: Package
         shell: pwsh
         run: scripts/paketoi.ps1 -Exe build/Release/Vihko.exe -Kohde dist

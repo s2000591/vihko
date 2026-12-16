@@ -19,7 +19,9 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextBlockUserData>
 #include <QUrl>
+#include <QWheelEvent>
 
 #include <climits>
 #include <cmath>
@@ -77,6 +79,35 @@ QString seuraavaMerkki(const QString &merkki)
     m.replace(QStringLiteral("[X]"), QStringLiteral("[ ]"));
     return m;
 }
+
+// Taitettu otsikko: merkintä lohkon käyttäjätietona (ei tiedostossa, ei kumoamishistoriassa).
+class Taitto : public QTextBlockUserData {};
+
+int otsikkoTaso(const QTextBlock &b)
+{
+    if (!b.isValid() || Korostin::koodissa(b))
+        return 0;
+    const QString t = b.text();
+    int n = 0;
+    while (n < t.size() && n < 4 && t.at(n) == u'#')
+        ++n;
+    return (n >= 1 && n <= 3 && (t.size() == n || t.at(n) == u' ')) ? n : 0;
+}
+
+bool onKiinni(const QTextBlock &b)
+{
+    return b.isValid() && dynamic_cast<Taitto *>(b.userData()) && otsikkoTaso(b) > 0;
+}
+
+QTextDocument::FindFlags hakuliput(const Haku &h)
+{
+    QTextDocument::FindFlags f;
+    if (h.isot)
+        f |= QTextDocument::FindCaseSensitively;
+    if (h.kokoSana)
+        f |= QTextDocument::FindWholeWords;
+    return f;
+}
 } // namespace
 
 Editori::Editori(QWidget *parent) : QTextEdit(parent)
@@ -98,6 +129,7 @@ Editori::Editori(QWidget *parent) : QTextEdit(parent)
     });
     connect(document(), &QTextDocument::contentsChange, this, &Editori::sisaltoMuuttui);
 
+    connect(this, &QTextEdit::cursorPositionChanged, this, &Editori::kursoriSiirtyi);
     connect(this, &QTextEdit::cursorPositionChanged, this, &Editori::kursoriLiikkui);
     connect(this, &QTextEdit::textChanged, this, &Editori::kursoriLiikkui);
     connect(&kursoriAjastin_, &QTimer::timeout, this, &Editori::kursoriTikitys);
@@ -358,6 +390,7 @@ void Editori::kasitteleLiat()
     // Uusi muutos katkaisi uudelleen tehtävät askeleet: niiden merkinnät pois.
     const int askeleita = d->availableUndoSteps();
     muotoiluAskeleet_.removeIf([askeleita](int n) { return n > askeleita; });
+    zoomAskeleet_.removeIf([askeleita](int n) { return n > askeleita; });
 
     kaynnissa_ = true;
     QTextCursor c(d);
@@ -367,6 +400,8 @@ void Editori::kasitteleLiat()
     kaynnissa_ = false;
     if (muuttui && d->availableUndoSteps() > askeleita)
         muotoiluAskeleet_.insert(d->availableUndoSteps());
+    if (taittoja_)
+        paivitaNakyvyys();   // otsikko on voinut muuttua tai kadota
 }
 
 // --- Kumoaminen ------------------------------------------------------------------------------
@@ -376,13 +411,21 @@ void Editori::kumoa()
     QTextDocument *d = document();
     kasitteleLiat();   // keskeneräinen muotoilu ensin, jotta askeleet ovat järjestyksessä
     kaynnissa_ = true;
+    bool zoomOhi = false;
     while (d->isUndoAvailable()) {
         const bool pelkkaMuotoilu = muotoiluAskeleet_.contains(d->availableUndoSteps());
+        zoomOhi |= zoomAskeleet_.contains(d->availableUndoSteps());
         d->undo();
         if (!pelkkaMuotoilu)
             break;
     }
     kaynnissa_ = false;
+    // Zoomausta edeltävä tila palautti sen aikaiset sisennykset: muotoillaan nykyisellä
+    // fontilla uudelleen (uutena askeleena, joten uudelleen tekeminen ei enää ole mahdollista).
+    if (zoomOhi)
+        sisaltoMuuttui(0, 0, INT_MAX / 2);
+    if (taittoja_)
+        paivitaNakyvyys();
     ensureCursorVisible();
 }
 
@@ -396,6 +439,8 @@ void Editori::teeUudelleen()
             break;   // seuraava askel ei ole tämän tekstimuutoksen muotoilu
     }
     kaynnissa_ = false;
+    if (taittoja_)
+        paivitaNakyvyys();
     ensureCursorVisible();
 }
 
@@ -543,6 +588,7 @@ void Editori::siirryLohkoon(int lohko)
     const QTextBlock b = document()->findBlockByNumber(lohko);
     if (!b.isValid())
         return;
+    avaaPiilotetut(b);
     setTextCursor(QTextCursor(b));
     // Otsikko näkyviin ikkunan yläosaan.
     verticalScrollBar()->setValue(qRound(document()->documentLayout()->blockBoundingRect(b).top()));
@@ -599,6 +645,9 @@ void Editori::keyPressEvent(QKeyEvent *e)
         sisennaRivit(false);
         return;
     case Qt::Key_0:
+        if (e->modifiers() & Qt::KeypadModifier)
+            break;   // Ctrl+Numpad 0 = zoomauksen palautus (pääikkuna)
+        [[fallthrough]];
     case Qt::Key_1:
     case Qt::Key_2:
     case Qt::Key_3:
@@ -664,6 +713,7 @@ void Editori::paintEvent(QPaintEvent *e)
     // Erotinviivat (---) piirretään oikeina viivoina merkkien perään rivin keskelle.
     QPainter p(viewport());
     p.setPen(QPen(teema().erotin, 1.5));
+    taittoMerkit_.clear();
     const QPointF siirto(-horizontalScrollBar()->value(), -verticalScrollBar()->value());
     const qreal reuna = document()->documentMargin();
     auto *asettelu = document()->documentLayout();
@@ -671,6 +721,30 @@ void Editori::paintEvent(QPaintEvent *e)
         const QRectF r = asettelu->blockBoundingRect(b).translated(siirto);
         if (r.top() > viewport()->height())
             break;
+        if (onKiinni(b) && b.isVisible() && b.layout() && b.layout()->lineCount() > 0) {
+            int piilossa = 0;
+            for (QTextBlock k = b.next(); k.isValid() && !k.isVisible(); k = k.next())
+                ++piilossa;
+            const QTextLine rivi = b.layout()->lineAt(b.layout()->lineCount() - 1);
+            const QPointF alku = b.layout()->position() + siirto;
+            const QString teksti = QStringLiteral("⋯ %1 %2").arg(piilossa).arg(piilossa == 1 ? QStringLiteral("rivi") : QStringLiteral("riviä"));
+            const QFontMetricsF fm(font());
+            const qreal korkeus = fm.height() + 2;
+            const QRectF merkki(alku.x() + rivi.naturalTextRect().right() + 10,
+                                alku.y() + rivi.y() + (rivi.height() - korkeus) / 2,
+                                fm.horizontalAdvance(teksti) + 14, korkeus);
+            taittoMerkit_.insert(b.blockNumber(), merkki);
+            p.save();
+            p.setRenderHint(QPainter::Antialiasing);
+            QColor tausta = teema().kommentti;
+            tausta.setAlphaF(0.18);
+            p.setPen(QPen(teema().kommentti, 1));
+            p.setBrush(tausta);
+            p.drawRoundedRect(merkki, korkeus / 2, korkeus / 2);
+            p.setFont(font());
+            p.drawText(merkki, Qt::AlignCenter, teksti);
+            p.restore();
+        }
         if (Korostin::onErotin(b.text()) && !Korostin::koodissa(b)) {
             const qreal y = qRound(r.center().y()) + 0.5;
             p.drawLine(QPointF(r.left() + reuna + fontMetrics().horizontalAdvance(b.text()) + 6, y),
@@ -720,8 +794,336 @@ void Editori::insertFromMimeData(const QMimeData *source)
 void Editori::changeEvent(QEvent *e)
 {
     QTextEdit::changeEvent(e);
-    if (e->type() == QEvent::FontChange) {
-        setTabStopDistance(tabinLeveysPx());
+    if (e->type() != QEvent::FontChange)
+        return;
+    setTabStopDistance(tabinLeveysPx());
+    if (!zoomaus_) {
         sisennaKaikki();
+        return;
     }
+    // Zoomaus: sisennykset muotoillaan kumoamishistoriaan omana (ohitettavana) askeleenaan,
+    // jotta historia säilyy. Otsikoiden koko seuraa fonttia (korostin).
+    QTextDocument *d = document();
+    const bool muokattu = d->isModified();
+    kaynnissa_ = true;
+    korostin_->rehighlight();
+    kaynnissa_ = false;
+    kasitteleLiat();
+    const int ennen = d->availableUndoSteps();
+    likaAlku_ = 0;
+    likaLoppu_ = INT_MAX / 2;
+    kasitteleLiat();
+    if (d->availableUndoSteps() > ennen)
+        zoomAskeleet_.insert(d->availableUndoSteps());
+    d->setModified(muokattu);
+}
+
+void Editori::asetaZoomFontti(const QFont &f)
+{
+    zoomaus_ = true;
+    setFont(f);
+    zoomaus_ = false;
+}
+
+void Editori::wheelEvent(QWheelEvent *e)
+{
+    if (!(e->modifiers() & Qt::ControlModifier)) {
+        QTextEdit::wheelEvent(e);
+        return;
+    }
+    // Ctrl+rulla zoomaa (kosketuslevyn pienet askeleet kerätään yhteen).
+    rullaKertyma_ += e->angleDelta().y();
+    const int askelia = rullaKertyma_ / 120;
+    rullaKertyma_ -= askelia * 120;
+    if (askelia != 0)
+        emit zoomausPyynto(askelia);
+    e->accept();
+}
+
+// --- Siirtyminen ja haku ---------------------------------------------------------------------
+
+void Editori::naytaKursori(const QTextCursor &c)
+{
+    avaaPiilotetut(document()->findBlock(c.selectionStart()));
+    avaaPiilotetut(document()->findBlock(c.selectionEnd()));
+    setTextCursor(c);
+    ensureCursorVisible();
+}
+
+void Editori::siirryRiville(int rivi)
+{
+    const QTextBlock b = document()->findBlockByNumber(qBound(1, rivi, document()->blockCount()) - 1);
+    naytaKursori(QTextCursor(b));
+    setFocus();
+}
+
+QList<QTextCursor> Editori::osumat(const Haku &h) const
+{
+    QList<QTextCursor> l;
+    if (h.teksti.isEmpty())
+        return l;
+    QTextCursor c(document());
+    while (true) {
+        c = document()->find(h.teksti, c, hakuliput(h));
+        if (c.isNull())
+            break;
+        l.append(c);
+    }
+    return l;
+}
+
+int Editori::valitunOsumanNumero(const Haku &h) const
+{
+    const QTextCursor v = textCursor();
+    if (!v.hasSelection())
+        return 0;
+    const QList<QTextCursor> l = osumat(h);
+    for (int i = 0; i < l.size(); ++i)
+        if (l[i].selectionStart() == v.selectionStart() && l[i].selectionEnd() == v.selectionEnd())
+            return i + 1;
+    return 0;
+}
+
+bool Editori::etsi(const Haku &h, bool taakse, bool nykyisesta)
+{
+    if (h.teksti.isEmpty())
+        return false;
+    const QTextCursor v = textCursor();
+    QTextDocument::FindFlags f = hakuliput(h);
+    QTextCursor alku(document());
+    if (taakse) {
+        f |= QTextDocument::FindBackward;
+        alku.setPosition(v.selectionStart());
+    } else {
+        alku.setPosition(nykyisesta ? v.selectionStart() : v.selectionEnd());
+    }
+    QTextCursor r = document()->find(h.teksti, alku, f);
+    if (r.isNull()) {   // kierto
+        QTextCursor reuna(document());
+        if (taakse)
+            reuna.movePosition(QTextCursor::End);
+        r = document()->find(h.teksti, reuna, f);
+    }
+    if (r.isNull())
+        return false;
+    naytaKursori(r);
+    return true;
+}
+
+bool Editori::korvaa(const Haku &h, const QString &uusi)
+{
+    if (h.teksti.isEmpty() || isReadOnly())
+        return false;
+    QTextCursor v = textCursor();
+    bool korvattu = false;
+    if (valitunOsumanNumero(h) > 0) {
+        v.insertText(uusi);
+        setTextCursor(v);
+        korvattu = true;
+    }
+    etsi(h);
+    return korvattu;
+}
+
+int Editori::korvaaKaikki(const Haku &h, const QString &uusi)
+{
+    if (h.teksti.isEmpty() || isReadOnly())
+        return 0;
+    int n = 0;
+    QTextCursor muokkaus(document());
+    muokkaus.beginEditBlock();
+    QTextCursor c(document());
+    while (true) {
+        c = document()->find(h.teksti, c, hakuliput(h));
+        if (c.isNull())
+            break;
+        c.insertText(uusi);   // c on nyt korvauksen perässä: korvausta ei etsitä uudelleen
+        ++n;
+    }
+    muokkaus.endEditBlock();
+    return n;
+}
+
+void Editori::korostaOsumat(const Haku &h)
+{
+    QList<QTextEdit::ExtraSelection> l;
+    QTextCharFormat f;
+    f.setBackground(teema().hakuosuma);
+    for (const QTextCursor &c : osumat(h)) {
+        QTextEdit::ExtraSelection e;
+        e.cursor = c;
+        e.format = f;
+        l.append(e);
+    }
+    setExtraSelections(l);
+}
+
+// --- Osion taittaminen -----------------------------------------------------------------------
+// Otsikon osio = rivit seuraavaan samantasoiseen tai ylempään otsikkoon asti. Taitetun osion
+// rivit piilotetaan (QTextBlock::setVisible); tiedostoon ei tule mitään.
+
+bool Editori::onTaitettu(int lohko) const
+{
+    return onKiinni(document()->findBlockByNumber(lohko));
+}
+
+bool Editori::onkoTaitettuja() const
+{
+    for (QTextBlock b = document()->begin(); b.isValid(); b = b.next())
+        if (onKiinni(b))
+            return true;
+    return false;
+}
+
+void Editori::vaihdaTaitto(int lohko)
+{
+    QTextBlock b = lohko < 0 ? textCursor().block() : document()->findBlockByNumber(lohko);
+    while (b.isValid() && otsikkoTaso(b) == 0)
+        b = b.previous();
+    if (!b.isValid())
+        return;
+    if (onKiinni(b)) {
+        b.setUserData(nullptr);
+    } else {
+        b.setUserData(new Taitto);
+        taittoja_ = true;
+    }
+    paivitaNakyvyys();
+    if (!textCursor().block().isVisible() || lohko < 0) {
+        QTextCursor c(b);
+        c.movePosition(QTextCursor::EndOfBlock);
+        setTextCursor(c);
+    }
+    ensureCursorVisible();
+}
+
+void Editori::taitaKaikki(bool kiinni)
+{
+    for (QTextBlock b = document()->begin(); b.isValid(); b = b.next()) {
+        if (otsikkoTaso(b) == 0)
+            continue;
+        if (kiinni && !onKiinni(b))
+            b.setUserData(new Taitto);
+        else if (!kiinni)
+            b.setUserData(nullptr);
+    }
+    taittoja_ = true;
+    paivitaNakyvyys();
+    // Kursori piilossa: lähimpään näkyvään otsikkoon.
+    QTextBlock k = textCursor().block();
+    while (k.isValid() && !k.isVisible())
+        k = k.previous();
+    if (k.isValid() && k != textCursor().block()) {
+        QTextCursor c(k);
+        c.movePosition(QTextCursor::EndOfBlock);
+        setTextCursor(c);
+    }
+    ensureCursorVisible();
+}
+
+void Editori::avaaPiilotetut(const QTextBlock &b)
+{
+    if (!b.isValid() || b.isVisible())
+        return;
+    // Ylöspäin: jokainen ylempi otsikko, jonka osioon rivi kuuluu, avataan.
+    int taso = otsikkoTaso(b) > 0 ? otsikkoTaso(b) : 4;
+    for (QTextBlock k = b.previous(); k.isValid() && taso > 1; k = k.previous()) {
+        const int t = otsikkoTaso(k);
+        if (t == 0 || t >= taso)
+            continue;
+        if (onKiinni(k))
+            k.setUserData(nullptr);
+        taso = t;
+    }
+    paivitaNakyvyys();
+}
+
+void Editori::paivitaNakyvyys()
+{
+    // Ensin näkyvyys jokaiselle riville, sitten muutokset dokumenttiin.
+    QList<QTextBlock> lohkot;
+    QList<bool> nakyvat;
+    int piiloTaso = 0;
+    bool taitettuja = false;
+    for (QTextBlock b = document()->begin(); b.isValid(); b = b.next()) {
+        const int taso = otsikkoTaso(b);
+        if (piiloTaso && taso && taso <= piiloTaso) {
+            piiloTaso = 0;
+            // Osion lopun tyhjät rivit jäävät näkyviin: väli seuraavaan otsikkoon säilyy.
+            for (int i = nakyvat.size() - 1; i >= 0 && !nakyvat[i] && lohkot[i].text().trimmed().isEmpty(); --i)
+                nakyvat[i] = true;
+        }
+        const bool nakyy = piiloTaso == 0;
+        if (nakyy && taso && onKiinni(b))
+            piiloTaso = taso;
+        taitettuja |= onKiinni(b);
+        lohkot.append(b);
+        nakyvat.append(nakyy);
+    }
+    int alku = -1, loppu = -1;
+    bool piilossa = false;
+    for (int i = 0; i < lohkot.size(); ++i) {
+        QTextBlock b = lohkot[i];
+        piilossa |= !nakyvat[i];
+        if (b.isVisible() != nakyvat[i]) {
+            b.setVisible(nakyvat[i]);
+            if (alku < 0)
+                alku = b.position();
+            loppu = b.position() + b.length();
+        }
+    }
+    taittoja_ = taitettuja || piilossa;
+    if (alku < 0)
+        return;
+    const bool muokattu = document()->isModified();
+    kaynnissa_ = true;
+    document()->markContentsDirty(alku, loppu - alku);
+    kaynnissa_ = false;
+    document()->setModified(muokattu);
+    viewport()->update();
+}
+
+void Editori::kursoriSiirtyi()
+{
+    // Nuolinäppäimet ja muut liikkeet hyppäävät taitetun osion yli.
+    QTextCursor c = textCursor();
+    if (!siirtamassa_ && !c.block().isVisible()) {
+        const bool eteen = c.position() >= edellinenKohta_;
+        QTextBlock k = c.block();
+        int kohta = -1;
+        if (eteen) {
+            while (k.isValid() && !k.isVisible())
+                k = k.next();
+            if (k.isValid())
+                kohta = k.position();
+        }
+        if (kohta < 0) {
+            k = c.block();
+            while (k.isValid() && !k.isVisible())
+                k = k.previous();
+            if (k.isValid())
+                kohta = k.position() + k.length() - 1;
+        }
+        if (kohta >= 0) {
+            siirtamassa_ = true;
+            c.setPosition(kohta, c.hasSelection() ? QTextCursor::KeepAnchor : QTextCursor::MoveAnchor);
+            setTextCursor(c);
+            siirtamassa_ = false;
+        }
+    }
+    edellinenKohta_ = textCursor().position();
+}
+
+void Editori::mousePressEvent(QMouseEvent *e)
+{
+    if (e->button() == Qt::LeftButton) {
+        for (auto it = taittoMerkit_.cbegin(); it != taittoMerkit_.cend(); ++it) {
+            if (it.value().contains(e->position())) {
+                vaihdaTaitto(it.key());   // merkin klikkaus avaa osion
+                e->accept();
+                return;
+            }
+        }
+    }
+    QTextEdit::mousePressEvent(e);
 }

@@ -21,3 +21,18 @@ Tarkista tästä ennen uuden näppäimen lisäämistä, ettei tule ristiriitoja.
 | Ctrl+Shift+L | ISOT KIRJAIMET → Isot kirjaimet (vanhojen otsikoiden korjaus) |
 | Ctrl+klikkaus | Avaa linkin |
 | F9 | Sivupalkki (otsikot ja merkintäopas) |
+| Ctrl+F | Etsi (v0.3.0) |
+| Ctrl+H | Korvaa (v0.3.0) |
+| F3 / Shift+F3 | Etsi seuraava / edellinen (v0.3.0) |
+| Enter / Shift+Enter hakukentässä | Seuraava / edellinen osuma; korvauskentässä Enter korvaa (v0.3.0) |
+| Ctrl+Alt+Enter hakupalkissa | Korvaa kaikki (v0.3.0) |
+| Esc hakupalkissa | Sulkee haun (v0.3.0) |
+| Alt+A / Alt+K / Alt+R / Alt+I hakupalkissa | Aa / Koko sana / Korvaa / Korvaa kaikki (v0.3.0) |
+| Ctrl+G | Siirry riville (v0.3.0) |
+| Ctrl+M | Taita / avaa osio (v0.3.0) |
+| Ctrl+Shift+M | Taita kaikki / avaa kaikki (v0.3.0) |
+| Ctrl++ (myös Ctrl+=), Ctrl+- , Ctrl+rulla | Suurenna / pienennä (v0.3.0) |
+| Ctrl+Numpad 0 | Alkuperäinen koko (v0.3.0) |
+
+**Ei käytetä:** Ctrl+Alt+ ja numero tai kirjain, joka on suomalaisella näppäimistöllä AltGr-merkki
+(AltGr = Ctrl+Alt): 2 @, 3 £, 4 $, 5 €, 7 {, 8 [, 9 ], 0 }, + \, < |, E €, M µ.

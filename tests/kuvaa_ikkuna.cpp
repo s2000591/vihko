@@ -1,5 +1,8 @@
 // Kehitystyökalu: pääikkuna kuvaksi.  kuvaa_ikkuna <kohde.png> <tiedosto.txt> [teema] [opas] [paisto]
 #include "paaikkuna.h"
+#include "hakupalkki.h"
+
+#include <QLineEdit>
 
 #include <QApplication>
 #include <QStyleFactory>
@@ -38,6 +41,21 @@ int main(int argc, char *argv[])
         c.movePosition(QTextCursor::EndOfBlock);
         e->setTextCursor(c);
         e->document()->setModified(e->document()->blockCount() > 20);   // tallentamaton-merkki näkyviin
+    }
+    // v0.3.0: VIHKO_TAITA="3,9" taittaa otsikot (rivinumerot 0:sta), VIHKO_HAKU="sana" avaa haun.
+    for (Editori *e : w.findChildren<Editori *>()) {
+        if (e->isReadOnly() || !e->isVisible())
+            continue;
+        for (const QString &n : qEnvironmentVariable("VIHKO_TAITA").split(u',', Qt::SkipEmptyParts))
+            e->vaihdaTaitto(n.toInt());
+        const QString haku = qEnvironmentVariable("VIHKO_HAKU");
+        if (!haku.isEmpty()) {
+            w.hakupalkki()->avaa(e, qEnvironmentVariableIsSet("VIHKO_KORVAA"));
+            auto *kentta = w.hakupalkki()->findChildren<QLineEdit *>().first();
+            kentta->setText(haku);
+            w.hakupalkki()->seuraava();
+            w.hakupalkki()->seuraava();
+        }
     }
     QTimer::singleShot(500, [&] { app.exit(w.grab().save(QString::fromLocal8Bit(argv[1])) ? 0 : 1); });
     return app.exec();

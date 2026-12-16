@@ -1,8 +1,12 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QTimer>
 
 class Asiakirja;
+class Hakupalkki;
+class QLabel;
+class QMenu;
 class Hehkukehys;
 class Sivupalkki;
 class QActionGroup;
@@ -36,6 +40,19 @@ private:
     void valitseFontti();
     void muokkaaVareja();
     void sovellaTeema();
+    QFont zoomattuFontti() const;
+    void zoomaa(int askelia);          // 0 = alkuperäinen koko
+    void paivitaTila();                // tilarivi: rivi, sarake, sanat, muoto, zoomaus
+    void paivitaSanat();
+    void lisaaViimeisimpiin(const QString &polku);
+    void rakennaViimeisimmat();
+    void siirryRiville();
+
+public:
+    int zoomaus() const { return zoom_; }   // prosentteina (testit)
+    Hakupalkki *hakupalkki() const { return hakupalkki_; }
+
+private:
 
     QTabWidget *valilehdet_;
     Sivupalkki *sivupalkki_;
@@ -45,4 +62,12 @@ private:
     QActionGroup *teemaValinnat_;
     QFont fontti_;
     int tabinLeveys_ = 4;
+    int zoom_ = 100;
+    Hakupalkki *hakupalkki_;
+    QMenu *viimeisimmat_;
+    QLabel *sijainti_;
+    QLabel *sanat_;
+    QLabel *muoto_;
+    QLabel *zoomTila_;
+    QTimer *sanaAjastin_;
 };

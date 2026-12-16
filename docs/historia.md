@@ -1,5 +1,32 @@
 # Versiohistoria
 
+## v0.3.0 (16.12.2026): haku, taittaminen, zoomaus ja tiedostoliitos
+
+- **Etsi ja korvaa** (Ctrl+F / Ctrl+H): palkki editorin alareunassa. Löytää jo kirjoittaessa,
+  kaikki osumat korostetaan teeman hakuvärillä (uusi rooli *Hakuosumat*; Nakkikioskissa
+  ketsupinpunainen), laskuri "2 / 4". Enter / Shift+Enter ja F3 / Shift+F3 seuraava / edellinen,
+  haku kiertää. Valinnat Aa (isot ja pienet erikseen) ja Koko sana. Korvaa (Enter
+  korvauskentässä) ja Korvaa kaikki (Ctrl+Alt+Enter), joka kumoutuu yhdellä Ctrl+Z:lla. Esc sulkee.
+  Valittu teksti tulee haettavaksi.
+- **Siirry riville** (Ctrl+G) ja **Tiedosto → Viimeisimmät** (12 tiedostoa, Alt+T V 1–9).
+- **Tilarivi:** rivi / rivejä, sarake, sanamäärä, merkistö ja rivinvaihdot, zoomaus.
+- **Zoomaus:** Ctrl++ / Ctrl+- ja Ctrl+rulla (50–300 %), Ctrl+Numpad 0 palauttaa (ei Ctrl+Alt+0,
+  koska se on suomalaisella näppäimistöllä AltGr+0 = `}`). Kaikki välilehdet, muistetaan.
+  Kumoamishistoria säilyy (fontin vaihto Fontti…-valikosta tyhjentää sen yhä). Rajoitus: jos
+  heti zoomauksen jälkeen kumoaa jotain, Tee uudelleen ei ole sen jälkeen käytössä.
+- **Osion taittaminen** (vain näytössä): Ctrl+M taittaa / avaa kursorin otsikon osion,
+  Ctrl+Shift+M kaikki, sivupalkissa otsikon tuplaklikkaus. Taitetun otsikon perässä
+  "⋯ n riviä", klikkaus avaa. Osion lopun tyhjät rivit jäävät näkyviin. Nuolet hyppäävät
+  taitetun osion yli; haku, Ctrl+G ja sivupalkki avaavat osion, jos kohde on sen sisällä.
+  Otsikkomerkin poisto tuo rivit näkyviin. Taitot eivät tallennu.
+- **Tiedostoliitos:** `scripts/liitos.ps1` rekisteröi Vihkon .txt-tiedostoille (nykyinen
+  käyttäjä): Avaa sovelluksessa -lista ja oletussovellukset-sivu (oletukseksi valitaan siellä
+  itse, Windows ei salli ohjelman asettaa sitä). `-Poista` poistaa.
+- **Yksi Vihko kerrallaan:** tiedosto, joka avataan Vihkolla (tuplaklikkaus, Avaa sovelluksessa),
+  kun Vihko on jo auki, avautuu auki olevaan ikkunaan uudeksi välilehdeksi. Vihkon käynnistys
+  ilman tiedostoa tuo auki olevan ikkunan esiin.
+- Merkintäoppaaseen haku- ja näkymänäppäimet.
+
 ## v0.2.0 (16.12.2026): teemat ja välilehdet
 
 - **Teemat** (Näytä → Teema): Vaalea, Amber-pääte (Pumin musta pääte, lohkokursori, hehkuvat

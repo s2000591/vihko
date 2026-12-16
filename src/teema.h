@@ -21,6 +21,7 @@ struct Teema {
     QColor otsikko1, otsikko2, otsikko3, otsikonMerkki;
     QColor listamerkki, tehtava, tehty, tagi, paivays, linkki;
     QColor lainaus, kommentti, huomio, koodi, koodinTausta, merkinta, erotin;
+    QColor hakuosuma;   // hakutulosten tausta (v0.3.0)
 };
 
 // Roolit värien muokkausta varten.
