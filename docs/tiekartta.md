@@ -26,6 +26,18 @@
   kommentit paahdetun sipulin ruskea, erotinviiva hintataulun reunus.
   Kursori kuin paistolevyllä kärähtänyt nakki (kehittäjä 16.12.2026: "hyvä", mukaan teemaan).
 
+- **Automaattinen tallennus ja varmuuskopiot** (kirjattu, ei toteutuslupaa, kehittäjä
+  16.12.2026): tiedostot tallentuvat automaattisesti, ja niistä pidetään varmuuskopioita siltä
+  varalta, että tiedoston sotkee vahingossa. Avoimet kysymykset ennen toteutusta:
+  - Milloin tallennetaan: tauon jälkeen (esim. 2 s kirjoittamatta), välilehteä vaihtaessa,
+    ikkunasta poistuttaessa?
+  - Mihin varmuuskopiot: Vihkon omaan datakansioon (`%LOCALAPPDATA%\Vihko\varmuus\`), ei
+    muistiinpanojen viereen, jotta kansiot pysyvät siisteinä.
+  - Montako versiota ja kuinka kauan (esim. tunnin välein päivän ajalta, päivän välein kuukauden
+    ajalta) ja miten vanha versio palautetaan (Tiedosto → Aiemmat versiot…, vertailu).
+  - Uusi tiedosto, jota ei ole vielä tallennettu: luonnos datakansioon, ettei mitään katoa.
+  - Sääntö "kysytään tallentamattomista" (CLAUDE.md) muuttuu, kun automaattitallennus on päällä.
+
 ### Nakkikioskin ideat, joita ei vielä tehty
 
 - Hakutulokset ketsupinpunaisina (kun haku tulee).
