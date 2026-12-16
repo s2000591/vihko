@@ -2,11 +2,12 @@
 
 ## 1. Työn alla nyt
 
-- Formaatin kuvaus kommentoitavana (docs/vihko-formaatti.txt, kohta "Avoimet kysymykset").
+- v0.0.1: rivityksen prototyyppi testattavana ([historia.md](historia.md)).
 
 ## 2. Seuraavaksi
 
-- v0.1 suunnitelman mukaan ([suunnitelma.md](suunnitelma.md)), kun formaatti on hyväksytty.
+- Loput v0.1:stä suunnitelman mukaan ([suunnitelma.md](suunnitelma.md)): korostus, listojen
+  jatkaminen, elastiset tabit, otsikkokomennot, sivupalkki.
 
 ## 3. Muutosjono (uudet ideat)
 

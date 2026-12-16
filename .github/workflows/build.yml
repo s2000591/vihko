@@ -1,0 +1,41 @@
+name: Build
+
+# Käännös mainiin tulevista koodimuutoksista (ei pelkistä dokumenteista) ja käsin
+# (Actions → Build → Run workflow). Hae valmis versio: scripts/hae-vihko.ps1
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**/*.md']
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+          cache: true
+      - name: Configure
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Vihko testit
+      - name: Test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: build/Release/testit.exe
+      - name: Package
+        shell: pwsh
+        run: scripts/paketoi.ps1 -Exe build/Release/Vihko.exe -Kohde dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Vihko-Windows
+          path: dist/
+          retention-days: 14
