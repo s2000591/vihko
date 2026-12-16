@@ -1,0 +1,79 @@
+# Vihko-formaatti
+// Luonnos 16.12.2026. Tämä tiedosto on kirjoitettu itse formaatilla, joten se on samalla
+// korostimen testitiedosto.
+
+Vihkon tiedostot ovat tavallisia .txt-tiedostoja (UTF-8). Kaikki merkinnät ovat tekstiä,
+joka on luettavaa myös Notepadissa. Vihko ei koskaan lisää tiedostoon piilotettua tietoa.
+
+---
+
+## Otsikot
+
+Rivi, joka alkaa 1–3 risuaidalla ja välilyönnillä, on otsikko.
+
+# Pääotsikko
+## Alaotsikko
+### Kolmas taso
+
+Välilyönti on pakollinen: #sana ilman välilyöntiä on tagi, ei otsikko.
+Otsikot näkyvät sivupaneelin sisällysluettelossa, ja otsikon alla olevan osion voi taittaa kiinni.
+Pelkkiä isoja kirjaimia ei tulkita otsikoksi.
+
+## Erotinviiva
+
+Rivi, jolla on pelkästään vähintään kolme viivaa (---), piirretään vaakaviivana.
+
+## Listat
+
+- viivalista
+* tähtilista
+1. numeroitu lista
+2. Enter jatkaa listaa, numero kasvaa itsestään
+	- sisennys tabilla (Tab / Shift+Tab)
+
+Tyhjällä listarivillä painettu Enter lopettaa listan.
+
+## Tehtävät
+
+[ ] tekemätön tehtävä
+[x] tehty tehtävä, näkyy himmennettynä
+- [ ] tehtävä voi olla myös listarivi
+
+Ctrl+Enter vaihtaa rivin tehtävän tilaa.
+
+## Taulukot
+
+Solut erotetaan tabilla. Peräkkäiset rivit, joilla on tabeja, muodostavat taulukon, ja
+Vihko asettaa sarakkeet linjaan (elastiset tabulaattorit). Tyhjä rivi lopettaa taulukon.
+
+Lajike	Väri	Korkeus
+Café au Lait	persikka	120 cm
+Bishop of Llandaff	punainen	90 cm
+
+Rivin alussa olevat tabit ovat sisennystä, eivät soluja.
+Taulukon voi liittää sellaisenaan Exceliin.
+
+## Tagit, päivämäärät ja linkit
+
+Tagi on risuaita ja sana ilman välilyöntiä: #daaliat #vihko
+Päivämäärät tunnistetaan muodoissa 16.12.2026 ja 2026-12-16.
+Linkit alkavat http:// tai https://, esim. https://github.com/s2000591/vihko
+Ctrl+klikkaus avaa linkin.
+
+## Sivuhuomiot ja kommentit
+
+> Rivi, joka alkaa merkillä >, on sivuhuomio tai lainaus.
+// Rivi, joka alkaa kahdella kauttaviivalla, on kommentti ja näkyy himmeänä.
+
+Kommenttina tunnistetaan vain rivin alussa oleva //, jotta linkit eivät muutu kommenteiksi.
+
+---
+
+## Avoimet kysymykset
+// Kommentoitavaksi. Päätökset kirjataan tähän ja kysymys poistetaan.
+
+[ ] Tarvitaanko tekstin sisäistä korostusta, esim. **lihavointi** tai _alleviivaus_?
+[ ] Tarvitaanko koodilohkoa (``` ... ```), jonka sisällä mitään ei korosteta?
+[ ] Riittääkö kolme otsikkotasoa?
+[ ] Pitääkö TODO- ja !!-merkinnät korostaa erikseen, vai riittävätkö tehtävät?
+[ ] Päivämäärä rivin alussa: pelkkä korostus vai oma merkintätyyppi (päiväkirjamerkintä)?
