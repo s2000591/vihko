@@ -12,6 +12,10 @@
 
 ### Ideat 16.12.2026
 
+- **Taulukon solun sisäinen rivitys** (harkitaan myöhemmin, kehittäjä 16.12.2026): pitkä solu
+  rivittyy oman sarakkeensa sisällä ja muut sarakkeet pysyvät paikallaan (rivistä tulee
+  korkeampi, kuten Excelissä). Nyt liian pitkä taulukkorivi rivittyy kuten muutkin rivit.
+
 - **Valittavat värit ja teemat Pumin tyyliin** (kirjattu, ei toteutuslupaa): ks.
   [suunnitelma.md](suunnitelma.md), Myöhemmin. Pumin teemamoottori ja roolivärit soveltuvin osin.
 - **Nakkikioski-teema** (kirjattu, ei toteutuslupaa). Luonnos väreistä:
