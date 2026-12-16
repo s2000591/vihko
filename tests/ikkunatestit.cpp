@@ -4,7 +4,11 @@
 #include "paaikkuna.h"
 #include "yksiinstanssi.h"
 
+#include <QElapsedTimer>
 #include <QSignalSpy>
+
+#include <atomic>
+#include <thread>
 
 #include <QLabel>
 #include <QLineEdit>
@@ -179,18 +183,31 @@ private slots:
 
     void yksiInstanssi()
     {
-        // Toinen käynnistys lähettää tiedostot ensimmäiselle.
+        // Toinen käynnistys lähettää tiedostot ensimmäiselle. Lähettäjä omassa säikeessään,
+        // kuten oikeassa käytössä eri ohjelmana (Windowsin nimetty putki ei toimi yhdessä säikeessä).
         const QString nimi = QStringLiteral("Vihko-testi-%1").arg(QCoreApplication::applicationPid());
+        auto laheta = [&nimi](const QStringList &polut) {
+            bool ok = false;
+            std::thread t([&] { ok = Yksiinstanssi(nimi).lahetaToiselle(polut); });
+            // Pääsäie käsittelee tapahtumia sillä aikaa, kun lähettäjä odottaa.
+            QElapsedTimer kello;
+            kello.start();
+            std::atomic<bool> valmis{false};
+            std::thread odottaja([&] { t.join(); valmis = true; });
+            while (!valmis && kello.elapsed() < 5000)
+                QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+            odottaja.join();
+            return ok;
+        };
+        QVERIFY(!laheta({QStringLiteral("x")}));   // kukaan ei kuuntele vielä
         Yksiinstanssi eka(nimi);
-        Yksiinstanssi toka(nimi);
-        QVERIFY(!toka.lahetaToiselle({QStringLiteral("x")}));   // kukaan ei kuuntele vielä
         QVERIFY(eka.kuuntele());
         QSignalSpy spy(&eka, &Yksiinstanssi::tiedostotSaapuivat);
         const QString polku = QStringLiteral("C:/muistiot/äöå ja välit.txt");
-        QVERIFY(toka.lahetaToiselle({polku, QStringLiteral("/b.txt")}));
-        QVERIFY(spy.wait(3000) || spy.count() == 1);
+        QVERIFY(laheta({polku, QStringLiteral("/b.txt")}));
+        QTRY_COMPARE(spy.count(), 1);
         QCOMPARE(spy.first().first().toStringList(), QStringList({polku, QStringLiteral("/b.txt")}));
-        QVERIFY(toka.lahetaToiselle({}));   // ilman tiedostoja: ikkuna esiin
+        QVERIFY(laheta({}));   // ilman tiedostoja: ikkuna esiin
         QTRY_COMPARE(spy.count(), 2);
         QCOMPARE(spy.last().first().toStringList(), QStringList());
     }
