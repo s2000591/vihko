@@ -55,6 +55,13 @@ Shift+F3	edellinen
 Ctrl+G	riville
 Esc	sulje haku
 
+## Rivit
+Alt+↑ / ↓	siirrä
+Ctrl+D	monista
+Ctrl+Shift+K	poista
+F5	päivämäärä
+Shift+F5	+ kello
+
 ## Näkymä
 Ctrl+M	taita osio
 Ctrl+Shift+M	kaikki

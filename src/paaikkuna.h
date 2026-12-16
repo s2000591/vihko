@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QMainWindow>
+#include <QPointer>
 #include <QTimer>
 
 class Asiakirja;
@@ -23,6 +24,7 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *e) override;
+    void changeEvent(QEvent *e) override;
     bool eventFilter(QObject *o, QEvent *e) override;
 
 private:
@@ -32,7 +34,11 @@ private:
     void avaaDialogi();
     bool tallenna(Asiakirja *a);
     bool tallennaNimella(Asiakirja *a);
-    bool kirjoita(Asiakirja *a, const QString &polku);
+    bool kirjoita(Asiakirja *a, const QString &polku, bool hiljaa = false);
+    void tallennaAutomaattisesti(Asiakirja *a);   // nimetty ja muokattu: tallennus ilman kyselyä
+    void tallennaKaikkiAutomaattisesti();
+    void aiemmatVersiot();
+    void naytaTeksti(const QString &otsikko, const QString &teksti);   // muutosloki ym.
     bool saakoHylata(Asiakirja *a);   // kysyy tallentamattomista muutoksista
     bool suljeValilehti(int i);
     void paivitaNimet();
@@ -50,6 +56,8 @@ private:
 
 public:
     int zoomaus() const { return zoom_; }   // prosentteina (testit)
+    void asetaAutomaattitallennus(bool paalla);
+    static constexpr int tallennusViive = 2000;   // ms
     Hakupalkki *hakupalkki() const { return hakupalkki_; }
 
 private:
@@ -70,4 +78,7 @@ private:
     QLabel *muoto_;
     QLabel *zoomTila_;
     QTimer *sanaAjastin_;
+    bool automaattinen_ = true;
+    QAction *automaattinenValinta_ = nullptr;
+    QPointer<Asiakirja> edellinen_;
 };

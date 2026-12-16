@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.21)
-project(Vihko VERSION 0.3.0 LANGUAGES CXX)
+project(Vihko VERSION 0.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,6 +13,7 @@ add_library(vihko_ydin STATIC
     src/editori.cpp src/editori.h
     src/korostin.cpp src/korostin.h src/teema.cpp src/teema.h
     src/taulukko.cpp src/taulukko.h
+    src/varmuus.cpp src/varmuus.h
 )
 target_include_directories(vihko_ydin PUBLIC src)
 target_link_libraries(vihko_ydin PUBLIC Qt6::Widgets)
@@ -21,6 +22,8 @@ add_library(vihko_ikkuna STATIC
     src/paaikkuna.cpp src/paaikkuna.h src/versio.h
     src/sivupalkki.cpp src/sivupalkki.h src/hakupalkki.cpp src/hakupalkki.h src/yksiinstanssi.cpp src/yksiinstanssi.h src/opas.h src/asiakirja.h src/hehkukehys.cpp src/hehkukehys.h)
 target_link_libraries(vihko_ikkuna PUBLIC vihko_ydin Qt6::Network)
+# Muutosloki ja pikanäppäimet ohjelman sisään (Ohje-valikko, v0.4.0).
+qt_add_resources(vihko_ikkuna dokumentit PREFIX "/" FILES docs/historia.md docs/pikanappaimet.md)
 
 add_executable(Vihko WIN32 src/main.cpp)
 target_link_libraries(Vihko PRIVATE vihko_ikkuna)

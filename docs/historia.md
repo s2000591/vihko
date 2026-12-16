@@ -1,5 +1,22 @@
 # Versiohistoria
 
+## v0.4.0 (16.12.2026): automaattitallennus, varmuuskopiot, rivikomennot ja muutosloki
+
+- **Automaattinen tallennus** (Tiedosto → Automaattinen tallennus, oletus päällä): tallentaa
+  2 s kirjoitustauon jälkeen, välilehteä vaihtaessa, toiseen ohjelmaan siirryttäessä, välilehteä
+  suljettaessa ja Vihkosta poistuttaessa. Nimetön tiedosto kysytään yhä. Epäonnistuminen näkyy
+  tilarivillä (ei ponnahdusikkunaa).
+- **Varmuuskopiot:** tiedoston sisältö avaushetkellä ja jokainen tallennus talteen Vihkon
+  datakansioon (`%LOCALAPPDATA%\Attic Workshop\Vihko\varmuus`). Säilytys: 2 tuntia 5 minuutin,
+  päivä tunnin ja 30 päivää päivän välein; jaksosta säilyy vanhin, joten heti sotkettu tiedosto ei
+  korvaa avausversiota. Ks. [varmuuskopiot.md](varmuuskopiot.md).
+- **Tiedosto → Aiemmat versiot…:** versiot ajan mukaan ("12 min sitten"), esikatselu, Palauta
+  (kumottavissa Ctrl+Z:lla), Avaa kansio.
+- **Rivikomennot:** Alt+↑ / Alt+↓ siirtää riviä tai valittuja rivejä, Ctrl+D monistaa,
+  Ctrl+Shift+K poistaa, F5 päivämäärä (16.12.2026), Shift+F5 päivämäärä ja kellonaika (21.55).
+- **Ohje-valikko:** Muutosloki (tämä tiedosto), Pikanäppäimet, Tietoja Vihkosta. Ne ovat ohjelman
+  sisällä, joten ne vastaavat aina asennettua versiota. Päivityksen jälkeen tilarivillä vihje.
+
 ## v0.3.0 (16.12.2026): haku, taittaminen, zoomaus ja tiedostoliitos
 
 - **Etsi ja korvaa** (Ctrl+F / Ctrl+H): palkki editorin alareunassa. Löytää jo kirjoittaessa,

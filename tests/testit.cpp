@@ -3,6 +3,9 @@
 #include "taulukko.h"
 #include "teema.h"
 #include "tiedosto.h"
+#include "varmuus.h"
+
+#include <QTemporaryDir>
 
 #include <QMimeData>
 #include <QSignalSpy>
@@ -456,6 +459,116 @@ private slots:
         QCoreApplication::processEvents();
         // Sisennys vastaa yhä nykyistä fonttia.
         QVERIFY(qAbs(e.document()->firstBlock().blockFormat().leftMargin() - jalkeen) < 0.5);
+    }
+
+    // --- Rivikomennot (v0.4.0) ---
+
+    void rivienSiirto()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("a\nb\nc\nd"));
+        e.setTextCursor(QTextCursor(e.document()->findBlockByNumber(1)));
+        QTest::keyClick(&e, Qt::Key_Down, Qt::AltModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("a\nc\nb\nd"));
+        QCOMPARE(e.textCursor().blockNumber(), 2);
+        QTest::keyClick(&e, Qt::Key_Up, Qt::AltModifier);
+        QTest::keyClick(&e, Qt::Key_Up, Qt::AltModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("b\na\nc\nd"));
+        QTest::keyClick(&e, Qt::Key_Up, Qt::AltModifier);   // jo ylimpänä: ei mitään
+        QCOMPARE(e.teksti(), QStringLiteral("b\na\nc\nd"));
+        // Usean rivin valinta siirtyy kerralla.
+        QTextCursor c(e.document()->findBlockByNumber(0));
+        c.setPosition(e.document()->findBlockByNumber(1).position() + 1, QTextCursor::KeepAnchor);
+        e.setTextCursor(c);
+        QTest::keyClick(&e, Qt::Key_Down, Qt::AltModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("c\nb\na\nd"));
+        QCOMPARE(e.textCursor().selectedText(), QStringLiteral("b") + QChar::ParagraphSeparator + u'a');
+        e.kumoa();
+        QCOMPARE(e.teksti(), QStringLiteral("b\na\nc\nd"));
+    }
+
+    void rivienMonistusJaPoisto()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("- yksi\n- kaksi"));
+        QTest::keyClick(&e, Qt::Key_D, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("- yksi\n- yksi\n- kaksi"));
+        QCOMPARE(e.textCursor().blockNumber(), 1);
+        QTest::keyClick(&e, Qt::Key_K, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("- yksi\n- kaksi"));
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClick(&e, Qt::Key_K, Qt::ControlModifier | Qt::ShiftModifier);   // viimeinen rivi
+        QCOMPARE(e.teksti(), QStringLiteral("- yksi"));
+        e.kumoa();
+        QCOMPARE(e.teksti(), QStringLiteral("- yksi\n- kaksi"));
+    }
+
+    void paivays()
+    {
+        Editori e;
+        QTest::keyClick(&e, Qt::Key_F5);
+        QCOMPARE(e.teksti(), QDate::currentDate().toString(QStringLiteral("d.M.yyyy")));
+    }
+
+    // --- Varmuuskopiot (v0.4.0) ---
+
+    void varmuusTallentaaJaOhittaaSaman()
+    {
+        QTemporaryDir d;
+        Varmuus v(d.path());
+        const QString t = QStringLiteral("C:/muistiot/a.txt");
+        const QDateTime nyt(QDate(2026, 12, 16), QTime(21, 0));
+        QVERIFY(v.tallenna(t, "eka", nyt));
+        QVERIFY(v.tallenna(t, "eka", nyt.addSecs(10)));   // sama sisältö: ei uutta
+        QCOMPARE(v.versiot(t).size(), 1);
+        QVERIFY(v.tallenna(t, "toka", nyt.addSecs(600)));
+        QCOMPARE(v.versiot(t).size(), 2);
+        QVERIFY(v.versiot(t).first().aika > v.versiot(t).last().aika);   // uusin ensin
+        QVERIFY(v.kansio(t) != v.kansio(QStringLiteral("C:/muistiot/b.txt")));
+    }
+
+    void varmuusSailyttaaVanhimmanJaksosta()
+    {
+        // Avaus 21.00, sotkeminen ja automaattitallennukset 21.01–21.03: avausversio säilyy.
+        QTemporaryDir d;
+        Varmuus v(d.path());
+        const QString t = QStringLiteral("/m/a.txt");
+        const QDateTime alku(QDate(2026, 12, 16), QTime(21, 0));
+        v.tallenna(t, "alkuperäinen", alku);
+        v.tallenna(t, "sotku 1", alku.addSecs(60));
+        v.tallenna(t, "sotku 2", alku.addSecs(120));
+        v.tallenna(t, "sotku 3", alku.addSecs(180));
+        const QList<Versio> l = v.versiot(t);
+        QCOMPARE(l.size(), 2);   // jakson vanhin + uusin
+        QFile f(l.last().polku);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), QByteArray("alkuperäinen"));
+    }
+
+    void varmuusKarsinta()
+    {
+        QTemporaryDir d;
+        Varmuus v(d.path());
+        const QString t = QStringLiteral("/m/b.txt");
+        const QDateTime nyt(QDate(2026, 12, 16), QTime(12, 0));
+        // 40 päivää, kopio puolen tunnin välein.
+        int n = 0;
+        for (QDateTime a = nyt.addDays(-40); a <= nyt; a = a.addSecs(1800))
+            v.tallenna(t, QByteArray::number(n++), a);
+        v.karsi(t, nyt);
+        const QList<Versio> l = v.versiot(t);
+        for (const Versio &x : l)
+            QVERIFY(x.aika.daysTo(nyt) <= 30);
+        int paivia = 0, tunteja = 0;
+        for (const Versio &x : l) {
+            const qint64 ika = x.aika.secsTo(nyt);
+            paivia += ika >= 24 * 3600;
+            tunteja += ika >= 2 * 3600 && ika < 24 * 3600;
+        }
+        QVERIFY2(paivia >= 28 && paivia <= 31, qPrintable(QString::number(paivia)));
+        QVERIFY2(tunteja >= 21 && tunteja <= 23, qPrintable(QString::number(tunteja)));
+        QVERIFY(l.size() < 70);
+        QCOMPARE(l.first().aika, nyt);   // uusin säilyy aina
     }
 
     // --- Taulukot ---

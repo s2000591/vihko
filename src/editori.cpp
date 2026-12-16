@@ -6,6 +6,7 @@
 
 #include <QAbstractTextDocumentLayout>
 #include <QContextMenuEvent>
+#include <QDateTime>
 #include <QDesktopServices>
 #include <QEvent>
 #include <QFileInfo>
@@ -557,6 +558,114 @@ void Editori::sisennaRivit(bool lisaa)
     });
 }
 
+// --- Rivikomennot ----------------------------------------------------------------------------
+
+namespace {
+QString rivienTeksti(const QTextBlock &alku, const QTextBlock &loppu)
+{
+    QStringList l;
+    for (QTextBlock b = alku; b.isValid(); b = b.next()) {
+        l.append(b.text());
+        if (b == loppu)
+            break;
+    }
+    return l.join(u'\n');
+}
+} // namespace
+
+void Editori::siirraRiveja(bool ylos)
+{
+    const QList<QTextBlock> valitut = valitutLohkot();
+    const QTextBlock a = valitut.first(), b = valitut.last();
+    const QTextBlock naapuri = ylos ? a.previous() : b.next();
+    if (!naapuri.isValid())
+        return;
+    avaaPiilotetut(naapuri);
+    const QTextCursor k = textCursor();
+    const int ankkuri = k.anchor() - a.position(), kohta = k.position() - a.position();
+    const QString rivit = rivienTeksti(a, b);
+    const QString toinen = naapuri.text();
+    const int alku = ylos ? naapuri.position() : a.position();
+    const int loppu = ylos ? b.position() + b.length() - 1 : naapuri.position() + naapuri.length() - 1;
+
+    QTextCursor c(document());
+    c.beginEditBlock();
+    c.setPosition(alku);
+    c.setPosition(loppu, QTextCursor::KeepAnchor);
+    c.insertText(ylos ? rivit + u'\n' + toinen : toinen + u'\n' + rivit);
+    c.endEditBlock();
+    const int uusiAlku = ylos ? alku : alku + int(toinen.size()) + 1;
+    QTextCursor uusi(document());
+    uusi.setPosition(uusiAlku + ankkuri);
+    uusi.setPosition(uusiAlku + kohta, QTextCursor::KeepAnchor);
+    setTextCursor(uusi);
+    ensureCursorVisible();
+}
+
+void Editori::monistaRivit()
+{
+    const QList<QTextBlock> valitut = valitutLohkot();
+    const QTextBlock a = valitut.first(), b = valitut.last();
+    const QTextCursor k = textCursor();
+    const int ankkuri = k.anchor() - a.position(), kohta = k.position() - a.position();
+    const QString rivit = rivienTeksti(a, b);
+    const int loppu = b.position() + b.length() - 1;
+    QTextCursor c(document());
+    c.beginEditBlock();
+    c.setPosition(loppu);
+    c.insertText(u'\n' + rivit);
+    c.endEditBlock();
+    // Kursori kopioon (alemmalle), kuten muissa editoreissa.
+    const int uusiAlku = loppu + 1;
+    QTextCursor uusi(document());
+    uusi.setPosition(uusiAlku + ankkuri);
+    uusi.setPosition(uusiAlku + kohta, QTextCursor::KeepAnchor);
+    setTextCursor(uusi);
+    ensureCursorVisible();
+}
+
+void Editori::poistaRivit()
+{
+    const QList<QTextBlock> valitut = valitutLohkot();
+    const QTextBlock a = valitut.first(), b = valitut.last();
+    QTextCursor c(document());
+    c.beginEditBlock();
+    if (b.next().isValid()) {   // rivit ja niiden perässä oleva rivinvaihto
+        c.setPosition(a.position());
+        c.setPosition(b.next().position(), QTextCursor::KeepAnchor);
+    } else if (a.previous().isValid()) {   // viimeiset rivit: edeltävä rivinvaihto
+        c.setPosition(a.position() - 1);
+        c.setPosition(b.position() + b.length() - 1, QTextCursor::KeepAnchor);
+    } else {
+        c.select(QTextCursor::Document);
+    }
+    c.removeSelectedText();
+    c.endEditBlock();
+    QTextCursor uusi(document()->findBlock(c.position()));
+    setTextCursor(uusi);
+    ensureCursorVisible();
+}
+
+void Editori::lisaaPaivays(bool kello)
+{
+    // Vihko-formaatin päivämäärä (korostuu), kellonaika suomalaisittain pisteellä.
+    const QDateTime nyt = QDateTime::currentDateTime();
+    QString t = nyt.toString(QStringLiteral("d.M.yyyy"));
+    if (kello)
+        t += u' ' + nyt.toString(QStringLiteral("H.mm"));
+    textCursor().insertText(t);
+}
+
+void Editori::korvaaKaikkiTeksti(const QString &uusi)
+{
+    QTextCursor c(document());
+    c.beginEditBlock();
+    c.select(QTextCursor::Document);
+    c.insertText(uusi);
+    c.endEditBlock();
+    setTextCursor(QTextCursor(document()));
+}
+
 void Editori::enter()
 {
     QTextCursor c = textCursor();
@@ -659,6 +768,31 @@ void Editori::keyPressEvent(QKeyEvent *e)
     case Qt::Key_L:
         if (mod == (Qt::ControlModifier | Qt::ShiftModifier)) {
             isotTavallisiksi();
+            return;
+        }
+        break;
+    case Qt::Key_Up:
+    case Qt::Key_Down:
+        if (mod == Qt::AltModifier) {
+            siirraRiveja(e->key() == Qt::Key_Up);
+            return;
+        }
+        break;
+    case Qt::Key_D:
+        if (mod == Qt::ControlModifier) {
+            monistaRivit();
+            return;
+        }
+        break;
+    case Qt::Key_K:
+        if (mod == (Qt::ControlModifier | Qt::ShiftModifier)) {
+            poistaRivit();
+            return;
+        }
+        break;
+    case Qt::Key_F5:
+        if (mod == Qt::NoModifier || mod == Qt::ShiftModifier) {
+            lisaaPaivays(mod == Qt::ShiftModifier);
             return;
         }
         break;

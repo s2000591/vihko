@@ -4,6 +4,7 @@
 #include "hehkukehys.h"
 #include "sivupalkki.h"
 #include "teema.h"
+#include "varmuus.h"
 #include "versio.h"
 
 #include <QActionGroup>
@@ -11,7 +12,12 @@
 #include <QCloseEvent>
 #include <QColorDialog>
 #include <QDialog>
+#include <QDesktopServices>
 #include <QDialogButtonBox>
+#include <QDir>
+#include <QListWidget>
+#include <QLocale>
+#include <QUrl>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
@@ -69,6 +75,7 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
         fontti_.fromString(asetukset.value(QStringLiteral("fontti")).toString());
     tabinLeveys_ = asetukset.value(QStringLiteral("tabinLeveys"), 4).toInt();
     zoom_ = qBound(50, asetukset.value(QStringLiteral("zoomaus"), 100).toInt(), 300);
+    automaattinen_ = asetukset.value(QStringLiteral("automaattitallennus"), true).toBool();
 
     // Tilarivi (v0.3.0).
     sijainti_ = new QLabel;
@@ -86,6 +93,10 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
 
     connect(valilehdet_, &QTabWidget::tabCloseRequested, this, &Paaikkuna::suljeValilehti);
     connect(valilehdet_, &QTabWidget::currentChanged, this, [this] {
+        // Välilehteä vaihtaessa edellinen tallennetaan (automaattitallennus).
+        if (edellinen_ && edellinen_ != nykyinen())
+            tallennaAutomaattisesti(edellinen_);
+        edellinen_ = nykyinen();
         sivupalkki_->asetaEditori(nykyinen());
         hakupalkki_->asetaEditori(nykyinen());
         paivitaNimet();
@@ -112,6 +123,12 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
             if (a->document()->isModified() && !tallenna(a))
                 return;
     });
+    automaattinenValinta_ = tiedosto->addAction(QStringLiteral("Automaattinen &tallennus"));
+    automaattinenValinta_->setCheckable(true);
+    automaattinenValinta_->setChecked(automaattinen_);
+    automaattinenValinta_->setToolTip(QStringLiteral("Tallentaa 2 s kirjoitustauon jälkeen, välilehteä vaihtaessa ja ikkunasta poistuttaessa"));
+    connect(automaattinenValinta_, &QAction::toggled, this, &Paaikkuna::asetaAutomaattitallennus);
+    tiedosto->addAction(QStringLiteral("Aiemmat &versiot…"), this, &Paaikkuna::aiemmatVersiot);
     tiedosto->addSeparator();
     tiedosto->addAction(QStringLiteral("&Sulje välilehti"), QKeySequence(QStringLiteral("Ctrl+W")), this,
                         [this] { suljeValilehti(valilehdet_->currentIndex()); });
@@ -209,6 +226,26 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
         });
     }
 
+    // --- Ohje (v0.4.0) ---
+    auto lueResurssi = [](const QString &polku) {
+        QFile f(polku);
+        return f.open(QIODevice::ReadOnly) ? QString::fromUtf8(f.readAll()) : QString();
+    };
+    QMenu *ohje = menuBar()->addMenu(QStringLiteral("&Ohje"));
+    ohje->addAction(QStringLiteral("&Muutosloki"), this, [this, lueResurssi] {
+        naytaTeksti(QStringLiteral("Muutosloki"), lueResurssi(QStringLiteral(":/docs/historia.md")));
+    });
+    ohje->addAction(QStringLiteral("&Pikanäppäimet"), this, [this, lueResurssi] {
+        naytaTeksti(QStringLiteral("Pikanäppäimet"), lueResurssi(QStringLiteral(":/docs/pikanappaimet.md")));
+    });
+    ohje->addSeparator();
+    ohje->addAction(QStringLiteral("&Tietoja Vihkosta"), this, [this] {
+        QMessageBox::about(this, QStringLiteral("Tietoja Vihkosta"),
+                           QStringLiteral("<b>Vihko %1</b><br>Muistiinpanoeditori .txt-tiedostoille.<br><br>"
+                                          "Qt %2<br>github.com/s2000591/vihko")
+                               .arg(QStringLiteral(VIHKO_VERSIO), QLatin1String(qVersion())));
+    });
+
     // Välilehtien vaihto: Ctrl+Tab / Ctrl+Shift+Tab ja Ctrl+PgDown / Ctrl+PgUp.
     auto *seuraava = new QAction(this);
     seuraava->setShortcuts({QKeySequence(QStringLiteral("Ctrl+Tab")), QKeySequence(QStringLiteral("Ctrl+PgDown"))});
@@ -237,6 +274,33 @@ Paaikkuna::Paaikkuna(QWidget *parent) : QMainWindow(parent)
     asetaFontti(fontti_);
     uusiValilehti();
     paivitaTila();
+
+    // Päivityksen jälkeen ensimmäisellä käynnistyksellä vihje muutoslokiin.
+    const QString nahty = asetukset.value(QStringLiteral("nahtyVersio")).toString();
+    if (nahty != QStringLiteral(VIHKO_VERSIO)) {
+        if (!nahty.isEmpty())
+            statusBar()->showMessage(QStringLiteral("Päivitetty: Vihko %1. Uutta: Ohje → Muutosloki").arg(QStringLiteral(VIHKO_VERSIO)), 20000);
+        asetukset.setValue(QStringLiteral("nahtyVersio"), QStringLiteral(VIHKO_VERSIO));
+    }
+}
+
+void Paaikkuna::naytaTeksti(const QString &otsikko, const QString &teksti)
+{
+    // Vihko-formaatilla (otsikot, listat, lihavointi) korostettuna, vain luku.
+    QDialog d(this);
+    d.setWindowTitle(QStringLiteral("%1 — Vihko %2").arg(otsikko, QStringLiteral(VIHKO_VERSIO)));
+    auto *e = new Editori;
+    e->setReadOnly(true);
+    e->setFont(zoomattuFontti());
+    e->asetaTabinLeveys(tabinLeveys_);
+    e->asetaTeksti(teksti.isEmpty() ? QStringLiteral("(ei löytynyt)") : teksti);
+    auto *napit = new QDialogButtonBox(QDialogButtonBox::Close);
+    connect(napit, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    auto *l = new QVBoxLayout(&d);
+    l->addWidget(e, 1);
+    l->addWidget(napit);
+    d.resize(860, 680);
+    d.exec();
 }
 
 // --- Välilehdet ------------------------------------------------------------------------------
@@ -269,6 +333,13 @@ Asiakirja *Paaikkuna::uusiValilehti()
         if (a == nykyinen())
             sanaAjastin_->start();
     });
+    a->tallennusAjastin.setSingleShot(true);
+    a->tallennusAjastin.setInterval(tallennusViive);
+    connect(&a->tallennusAjastin, &QTimer::timeout, this, [this, a] { tallennaAutomaattisesti(a); });
+    connect(a->document(), &QTextDocument::contentsChanged, this, [this, a] {
+        if (automaattinen_ && !a->polku.isEmpty() && a->document()->isModified())
+            a->tallennusAjastin.start();
+    });
     connect(a, &Editori::tiedostotPudotettu, this, [this](const QStringList &polut) {
         for (const QString &p : polut)
             avaa(p);
@@ -299,11 +370,14 @@ bool Paaikkuna::suljeValilehti(int i)
     auto *a = qobject_cast<Asiakirja *>(valilehdet_->widget(i));
     if (!a)
         return true;
+    tallennaAutomaattisesti(a);
     if (a->document()->isModified()) {
         valilehdet_->setCurrentIndex(i);
         if (!saakoHylata(a))
             return false;
     }
+    if (a == edellinen_)
+        edellinen_ = nullptr;
     valilehdet_->removeTab(i);
     a->deleteLater();
     if (valilehdet_->count() == 0)
@@ -368,7 +442,9 @@ bool Paaikkuna::avaa(const QString &polku)
     // Tyhjä nimetön välilehti käytetään uudelleen (kuten käynnistyksen jälkeen).
     Asiakirja *a = nykyinen() && nykyinen()->tyhjaNimeton() ? nykyinen() : uusiValilehti();
     a->muoto = TiedostonMuoto();
-    a->asetaTeksti(puraTiedosto(f.readAll(), a->muoto));
+    const QByteArray data = f.readAll();
+    Varmuus().tallenna(kanoninen, data);   // avaushetken sisältö talteen
+    a->asetaTeksti(puraTiedosto(data, a->muoto));
     a->polku = kanoninen;
     valilehdet_->setCurrentWidget(a);
     paivitaNimet();
@@ -411,16 +487,21 @@ bool Paaikkuna::tallennaNimella(Asiakirja *a)
     return kirjoita(a, p);
 }
 
-bool Paaikkuna::kirjoita(Asiakirja *a, const QString &polku)
+bool Paaikkuna::kirjoita(Asiakirja *a, const QString &polku, bool hiljaa)
 {
     // QSaveFile kirjoittaa väliaikaiseen tiedostoon ja vaihtaa sen paikalleen vasta lopuksi:
     // keskeytynyt tallennus ei koskaan jätä puolikasta tiedostoa.
+    const QByteArray data = koodaaTiedosto(a->teksti(), a->muoto);
     QSaveFile f(polku);
-    if (!f.open(QIODevice::WriteOnly) || f.write(koodaaTiedosto(a->teksti(), a->muoto)) < 0 || !f.commit()) {
-        QMessageBox::warning(this, QStringLiteral("Vihko"), QStringLiteral("Tallennus epäonnistui:\n%1").arg(polku));
+    if (!f.open(QIODevice::WriteOnly) || f.write(data) < 0 || !f.commit()) {
+        if (hiljaa)
+            statusBar()->showMessage(QStringLiteral("Automaattinen tallennus epäonnistui: %1").arg(polku), 15000);
+        else
+            QMessageBox::warning(this, QStringLiteral("Vihko"), QStringLiteral("Tallennus epäonnistui:\n%1").arg(polku));
         return false;
     }
-    a->polku = QFileInfo(polku).absoluteFilePath();
+    a->tallennusAjastin.stop();
+    Varmuus().tallenna(polku, data);
     a->document()->setModified(false);
     paivitaNimet();
     lisaaViimeisimpiin(a->polku);
@@ -429,6 +510,7 @@ bool Paaikkuna::kirjoita(Asiakirja *a, const QString &polku)
 
 void Paaikkuna::closeEvent(QCloseEvent *e)
 {
+    tallennaKaikkiAutomaattisesti();   // nimetyt ilman kyselyä; nimettömät kysytään alla
     for (Asiakirja *a : asiakirjat()) {
         if (a->document()->isModified()) {
             valilehdet_->setCurrentWidget(a);
@@ -453,6 +535,112 @@ void Paaikkuna::closeEvent(QCloseEvent *e)
     s.setValue(QStringLiteral("jako"), jako_->saveState());
     s.setValue(QStringLiteral("sivupalkki"), palkinKehys_->isVisible());
     e->accept();
+}
+
+// --- Automaattitallennus ja aiemmat versiot ---------------------------------------------------
+
+void Paaikkuna::asetaAutomaattitallennus(bool paalla)
+{
+    automaattinen_ = paalla;
+    QSettings().setValue(QStringLiteral("automaattitallennus"), paalla);
+    if (automaattinenValinta_ && automaattinenValinta_->isChecked() != paalla)
+        automaattinenValinta_->setChecked(paalla);
+    if (paalla)
+        tallennaKaikkiAutomaattisesti();
+    else
+        for (Asiakirja *a : asiakirjat())
+            a->tallennusAjastin.stop();
+}
+
+void Paaikkuna::tallennaAutomaattisesti(Asiakirja *a)
+{
+    if (automaattinen_ && a && !a->polku.isEmpty() && a->document()->isModified())
+        kirjoita(a, a->polku, true);
+}
+
+void Paaikkuna::tallennaKaikkiAutomaattisesti()
+{
+    for (Asiakirja *a : asiakirjat())
+        tallennaAutomaattisesti(a);
+}
+
+void Paaikkuna::changeEvent(QEvent *e)
+{
+    QMainWindow::changeEvent(e);
+    // Ikkunasta poistuttaessa (toinen ohjelma eteen) kaikki tallennetaan.
+    if (e->type() == QEvent::ActivationChange && !isActiveWindow())
+        tallennaKaikkiAutomaattisesti();
+}
+
+void Paaikkuna::aiemmatVersiot()
+{
+    Asiakirja *a = nykyinen();
+    if (!a || a->polku.isEmpty()) {
+        QMessageBox::information(this, QStringLiteral("Aiemmat versiot"),
+                                 QStringLiteral("Tiedostoa ei ole vielä tallennettu, joten aiempia versioita ei ole."));
+        return;
+    }
+    tallennaAutomaattisesti(a);
+    const Varmuus varmuus;
+    const QList<Versio> versiot = varmuus.versiot(a->polku);
+
+    QDialog d(this);
+    d.setWindowTitle(QStringLiteral("Aiemmat versiot: %1").arg(QFileInfo(a->polku).fileName()));
+    auto *lista = new QListWidget;
+    auto *esikatselu = new Editori;
+    esikatselu->setReadOnly(true);
+    esikatselu->setFont(zoomattuFontti());
+    esikatselu->asetaTabinLeveys(tabinLeveys_);
+    const QLocale fi(QLocale::Finnish);
+    for (const Versio &v : versiot) {
+        const qint64 ika = v.aika.secsTo(QDateTime::currentDateTime());
+        const QString milloin = ika < 60     ? QStringLiteral("juuri nyt")
+                                : ika < 3600 ? QStringLiteral("%1 min sitten").arg(ika / 60)
+                                : ika < 86400 ? QStringLiteral("%1 h sitten").arg(ika / 3600)
+                                              : QStringLiteral("%1 pv sitten").arg(ika / 86400);
+        auto *i = new QListWidgetItem(QStringLiteral("%1   (%2, %3)")
+                                          .arg(v.aika.toString(QStringLiteral("d.M.yyyy H.mm.ss")), milloin,
+                                               fi.formattedDataSize(v.koko, 1, QLocale::DataSizeTraditionalFormat)));
+        i->setData(Qt::UserRole, v.polku);
+        lista->addItem(i);
+    }
+    auto lue = [&a](const QString &polku) {
+        QFile f(polku);
+        TiedostonMuoto m;
+        return f.open(QIODevice::ReadOnly) ? puraTiedosto(f.readAll(), m) : QString();
+    };
+    connect(lista, &QListWidget::currentItemChanged, &d, [&](QListWidgetItem *i) {
+        if (i)
+            esikatselu->asetaTeksti(lue(i->data(Qt::UserRole).toString()));
+    });
+    auto *jako = new QSplitter;
+    jako->addWidget(lista);
+    jako->addWidget(esikatselu);
+    jako->setSizes({300, 600});
+
+    auto *napit = new QDialogButtonBox(QDialogButtonBox::Close);
+    QPushButton *palauta = napit->addButton(QStringLiteral("&Palauta tämä versio"), QDialogButtonBox::AcceptRole);
+    QPushButton *kansio = napit->addButton(QStringLiteral("Avaa &kansio"), QDialogButtonBox::ActionRole);
+    palauta->setToolTip(QStringLiteral("Korvaa tiedoston sisällön. Ctrl+Z tuo nykyisen takaisin, ja nykyinen jää myös varmuuskopioihin."));
+    palauta->setEnabled(!versiot.isEmpty());
+    connect(napit, &QDialogButtonBox::rejected, &d, &QDialog::reject);
+    connect(palauta, &QPushButton::clicked, &d, &QDialog::accept);
+    connect(kansio, &QPushButton::clicked, &d, [&] {
+        QDir().mkpath(varmuus.kansio(a->polku));
+        QDesktopServices::openUrl(QUrl::fromLocalFile(varmuus.kansio(a->polku)));
+    });
+    auto *l = new QVBoxLayout(&d);
+    if (versiot.isEmpty())
+        l->addWidget(new QLabel(QStringLiteral("Tästä tiedostosta ei ole vielä varmuuskopioita.")));
+    l->addWidget(jako, 1);
+    l->addWidget(napit);
+    d.resize(1000, 620);
+    if (!versiot.isEmpty())
+        lista->setCurrentRow(0);
+    if (d.exec() != QDialog::Accepted || !lista->currentItem())
+        return;
+    a->korvaaKaikkiTeksti(lue(lista->currentItem()->data(Qt::UserRole).toString()));
+    statusBar()->showMessage(QStringLiteral("Versio palautettu. Ctrl+Z kumoaa."), 8000);
 }
 
 // --- Ulkoasu ---------------------------------------------------------------------------------

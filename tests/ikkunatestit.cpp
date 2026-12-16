@@ -2,7 +2,10 @@
 #include "asiakirja.h"
 #include "hakupalkki.h"
 #include "paaikkuna.h"
+#include "varmuus.h"
 #include "yksiinstanssi.h"
+
+#include <QDir>
 
 #include <QElapsedTimer>
 #include <QSignalSpy>
@@ -13,6 +16,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QTabWidget>
 #include <QTemporaryDir>
@@ -42,8 +46,10 @@ class Ikkunatestit : public QObject {
 private slots:
     void initTestCase()
     {
+        QStandardPaths::setTestModeEnabled(true);   // varmuuskopiot ja asetukset testikansioon
         QCoreApplication::setOrganizationName(QStringLiteral("Vihko-testit"));
         QSettings().clear();
+        QDir(Varmuus::oletusKansio()).removeRecursively();
     }
 
     void avaaminen()
@@ -210,6 +216,66 @@ private slots:
         QVERIFY(laheta({}));   // ilman tiedostoja: ikkuna esiin
         QTRY_COMPARE(spy.count(), 2);
         QCOMPARE(spy.last().first().toStringList(), QStringList());
+    }
+
+    void automaattitallennus()
+    {
+        Paaikkuna w;
+        w.asetaAutomaattitallennus(true);
+        const QString p = tiedosto(QStringLiteral("auto.txt"), "alku\r\n");
+        w.avaa(p);
+        auto *a = qobject_cast<Asiakirja *>(valilehdet(w)->currentWidget());
+        QTextCursor c(a->document());
+        c.movePosition(QTextCursor::End);
+        c.insertText(QStringLiteral("lisää"));
+        QVERIFY(a->document()->isModified());
+        QTRY_VERIFY_WITH_TIMEOUT(!a->document()->isModified(), Paaikkuna::tallennusViive + 2000);
+        QFile f(p);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), QByteArray("alku\r\nlisää"));   // CRLF säilyi
+        // Varmuuskopiot: avaushetken sisältö ja tallennettu.
+        const QList<Versio> v = Varmuus().versiot(p);
+        QCOMPARE(v.size(), 2);
+        QFile vanha(v.last().polku);
+        QVERIFY(vanha.open(QIODevice::ReadOnly));
+        QCOMPARE(vanha.readAll(), QByteArray("alku\r\n"));
+    }
+
+    void automaattitallennusValilehtiaVaihtaessa()
+    {
+        Paaikkuna w;
+        w.asetaAutomaattitallennus(true);
+        const QString p = tiedosto(QStringLiteral("vaihto.txt"), "x");
+        w.avaa(p);
+        w.avaa(tiedosto(QStringLiteral("toinen.txt"), "y"));
+        QTabWidget *t = valilehdet(w);
+        t->setCurrentIndex(0);
+        auto *a = qobject_cast<Asiakirja *>(t->currentWidget());
+        QTextCursor(a->document()).insertText(QStringLiteral("z"));
+        t->setCurrentIndex(1);   // heti, ei odoteta viivettä
+        QVERIFY(!a->document()->isModified());
+    }
+
+    void automaattitallennusPois()
+    {
+        Paaikkuna w;
+        w.asetaAutomaattitallennus(false);
+        const QString p = tiedosto(QStringLiteral("pois.txt"), "x");
+        w.avaa(p);
+        auto *a = qobject_cast<Asiakirja *>(valilehdet(w)->currentWidget());
+        QTextCursor(a->document()).insertText(QStringLiteral("z"));
+        QTest::qWait(Paaikkuna::tallennusViive + 500);
+        QVERIFY(a->document()->isModified());
+        a->document()->setModified(false);   // ei kyselyä testin lopussa
+        w.asetaAutomaattitallennus(true);
+    }
+
+    void muutoslokiOhjelmassa()
+    {
+        QFile f(QStringLiteral(":/docs/historia.md"));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QVERIFY(QString::fromUtf8(f.readAll()).contains(QStringLiteral("## v0.4.0")));
+        QVERIFY(QFile::exists(QStringLiteral(":/docs/pikanappaimet.md")));
     }
 
     void istunto()

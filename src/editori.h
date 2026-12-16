@@ -37,6 +37,12 @@ public:
     void vaihdaTehtava();              // Ctrl+Enter: [ ] <-> [x], lisää laatikon jos ei ole
     void isotTavallisiksi();           // ISOT KIRJAIMET -> Isot kirjaimet
     void sisennaRivit(bool lisaa);     // Tab / Shift+Tab
+    // Rivikomennot (v0.4.0), kukin yksi kumoamisaskel.
+    void siirraRiveja(bool ylos);      // Alt+↑ / Alt+↓
+    void monistaRivit();               // Ctrl+D
+    void poistaRivit();                // Ctrl+Shift+K
+    void lisaaPaivays(bool kello);     // F5: 16.12.2026, Shift+F5: 16.12.2026 21.55
+    void korvaaKaikkiTeksti(const QString &uusi);   // aiemman version palautus (kumottavissa)
 
     void siirryLohkoon(int lohko);     // sivupalkin otsikosta
     void siirryRiville(int rivi);      // Ctrl+G, rivit alkavat 1:stä (tiedoston rivit, ei rivitys)

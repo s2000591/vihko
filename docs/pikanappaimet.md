@@ -33,6 +33,10 @@ Tarkista tästä ennen uuden näppäimen lisäämistä, ettei tule ristiriitoja.
 | Ctrl+Shift+M | Taita kaikki / avaa kaikki (v0.3.0) |
 | Ctrl++ (myös Ctrl+=), Ctrl+- , Ctrl+rulla | Suurenna / pienennä (v0.3.0) |
 | Ctrl+Numpad 0 | Alkuperäinen koko (v0.3.0) |
+| Alt+↑ / Alt+↓ | Siirtää riviä tai valittuja rivejä (v0.4.0) |
+| Ctrl+D | Monistaa rivin tai valitut rivit (v0.4.0) |
+| Ctrl+Shift+K | Poistaa rivin tai valitut rivit (v0.4.0) |
+| F5 / Shift+F5 | Päivämäärä / päivämäärä ja kellonaika (v0.4.0) |
 
 **Ei käytetä:** Ctrl+Alt+ ja numero tai kirjain, joka on suomalaisella näppäimistöllä AltGr-merkki
 (AltGr = Ctrl+Alt): 2 @, 3 £, 4 $, 5 €, 7 {, 8 [, 9 ], 0 }, + \, < |, E €, M µ.

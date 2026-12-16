@@ -2,12 +2,12 @@
 
 ## 1. Työn alla nyt
 
-- v0.3.0 testattavana ([historia.md](historia.md)).
+- v0.4.0 testattavana ([historia.md](historia.md)).
 
 ## 2. Seuraavaksi
 
-- Palautteen mukaan. Muutosjonossa odottavat automaattitallennus ja varmuuskopiot sekä
-  taulukon solun sisäinen rivitys.
+- Palautteen mukaan. Muutosjonossa: taulukon solun sisäinen rivitys. Ehdotettu (ei lupaa):
+  tagit (Ctrl+klikkaus hakee, sivupalkkiin Tagit-välilehti), nimettömien luonnokset.
 
 ## 3. Muutosjono (uudet ideat)
 
@@ -26,17 +26,18 @@
   kommentit paahdetun sipulin ruskea, erotinviiva hintataulun reunus.
   Kursori kuin paistolevyllä kärähtänyt nakki (kehittäjä 16.12.2026: "hyvä", mukaan teemaan).
 
-- **Automaattinen tallennus ja varmuuskopiot** (kirjattu, ei toteutuslupaa, kehittäjä
-  16.12.2026): tiedostot tallentuvat automaattisesti, ja niistä pidetään varmuuskopioita siltä
-  varalta, että tiedoston sotkee vahingossa. Avoimet kysymykset ennen toteutusta:
-  - Milloin tallennetaan: tauon jälkeen (esim. 2 s kirjoittamatta), välilehteä vaihtaessa,
-    ikkunasta poistuttaessa?
-  - Mihin varmuuskopiot: Vihkon omaan datakansioon (`%LOCALAPPDATA%\Vihko\varmuus\`), ei
-    muistiinpanojen viereen, jotta kansiot pysyvät siisteinä.
-  - Montako versiota ja kuinka kauan (esim. tunnin välein päivän ajalta, päivän välein kuukauden
-    ajalta) ja miten vanha versio palautetaan (Tiedosto → Aiemmat versiot…, vertailu).
-  - Uusi tiedosto, jota ei ole vielä tallennettu: luonnos datakansioon, ettei mitään katoa.
-  - Sääntö "kysytään tallentamattomista" (CLAUDE.md) muuttuu, kun automaattitallennus on päällä.
+- ✅ *Tehty v0.4.0 (lupa 16.12.2026).* **Automaattinen tallennus ja varmuuskopiot.** Päätökset
+  (kehittäjä hyväksyi ehdotuksen 16.12.2026):
+  - Tallennus 2 s kirjoitustauon jälkeen, välilehteä vaihtaessa ja ikkunasta poistuttaessa.
+    Päälle / pois: Tiedosto → Automaattinen tallennus (oletus päällä).
+  - Varmuuskopiot Vihkon datakansioon (`%LOCALAPPDATA%\Attic Workshop\Vihko\varmuus\`), ei muistiinpanojen
+    viereen. Säilytys: tunnin välein päivän ajalta, päivän välein kuukauden ajalta (lisäksi
+    tiheämmin viimeisiltä tunneilta). Tiedoston alkuperäinen sisältö talteen heti avattaessa.
+  - Palautus: Tiedosto → Aiemmat versiot… (esikatselu, palautus kumottavana muutoksena).
+  - Nimetön, tallentamaton tiedosto kysytään yhä suljettaessa (luonnokset myöhemmin, jos tarvitaan).
+- ✅ *Tehty v0.4.0.* **Rivikomennot:** Alt+↑/↓ siirtää rivejä, Ctrl+D monistaa, Ctrl+Shift+K
+  poistaa, F5 päivämäärä, Shift+F5 päivämäärä ja kellonaika.
+- ✅ *Tehty v0.4.0.* **Muutosloki ohjelmaan** (kehittäjä 16.12.2026): Ohje → Muutosloki.
 
 ### Nakkikioskin ideat, joita ei vielä tehty
 
