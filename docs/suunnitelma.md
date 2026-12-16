@@ -29,10 +29,14 @@ soviteta vanhoihin tiedostoihin.
 4. Elastiset tabulaattorit taulukoille.
 5. Otsikot rivin vaihto- ja korostuskomennoilla: Ctrl+1/2/3 tekee rivistä otsikon (auttaa
    vanhojen muistiinpanojen korjaamisessa), Ctrl+0 poistaa.
+6. Sisennettyjen ja listarivien rivitys sisennettynä (riippuva sisennys, vain näytössä).
+   Toteutus: rivikohtainen `QTextBlockFormat` (vasen marginaali + negatiivinen `textIndent`).
+7. Sivupalkki (piilotettavissa), kaksi välilehteä:
+   - **Otsikot:** tiedoston otsikot tasoittain, klikkaus siirtyy kohtaan.
+   - **Merkintäopas:** lyhyt lunttilappu formaatin merkinnöistä ja pikanäppäimistä.
 
 ## Myöhemmin
 
-- Sisällysluettelo sivupaneelissa (otsikot, klikkaus siirtyy kohtaan).
 - Otsikon alla olevan osion taittaminen kiinni.
 - Useampi tiedosto välilehdillä.
 - Teemat (vaalea/tumma, omat värit).
