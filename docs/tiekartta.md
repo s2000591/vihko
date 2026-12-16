@@ -17,6 +17,6 @@
 - **Nakkikioski-teema** (kirjattu, ei toteutuslupaa). Luonnos väreistä:
   tausta yö-asfaltti (lähes musta sininen), teksti kioskin loisteputken valkoinen,
   otsikot neonkyltin punainen ja keltainen hehkulla, tagit sinapinkeltainen,
-  TODO ja !! ketsupinpunainen, tehtävät ja tehdyt kurkkumajoneesin vihreä,
-  kommentit paistorasvan harmaanruskea, erotinviiva hintataulun reunus.
+  TODO ja !! ketsupinpunainen, tehtävät ja tehdyt kurkkusalaatin vihreä,
+  kommentit paahdetun sipulin ruskea, erotinviiva hintataulun reunus.
   Mahdollinen lisä: kursori kuin paistolevyn kärähtänyt nakki.
