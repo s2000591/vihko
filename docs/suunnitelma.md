@@ -12,6 +12,10 @@ paremmin kuin Notepad.
 Vanhat muistiinpanot korjataan vähitellen uuden formaatin mukaisiksi. Formaattia ei
 soviteta vanhoihin tiedostoihin.
 
+**Tärkein syy koko ohjelmalle (kehittäjä 16.12.2026):** sisennettyjen pitkien rivien rivitys
+sisennettynä (ks. formaatin kohta "Sisennys ja pitkät rivit"). Tämä tehdään ensimmäisenä ja
+sen toimivuus ratkaisee editorikomponentin valinnan.
+
 ## Tekniikka
 
 - C++17 ja Qt 6 (Widgets), CMake, Windows. Sama pohja kuin Lipastossa.
@@ -23,6 +27,8 @@ soviteta vanhoihin tiedostoihin.
 
 ## Ensimmäinen versio (v0.1)
 
+0. **Ensin prototyyppi rivityksestä:** sisennetyn rivin ja listarivin jatkorivit oikeaan kohtaan.
+   Kokeillaan `QPlainTextEdit`, tarvittaessa `QTextEdit` tai oma rivitys.
 1. Avaa, tallenna, tallenna nimellä; UTF-8, säilyttää tiedoston rivinvaihdot (CRLF/LF).
 2. Korostus Vihko-formaatin mukaan.
 3. Listojen jatkaminen Enterillä, Tab / Shift+Tab sisentää.
