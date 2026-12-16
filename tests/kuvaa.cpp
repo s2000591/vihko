@@ -1,7 +1,9 @@
-// Piirtää näytetekstin editorissa PNG-kuvaksi: kuvaa <kohde.png> [leveys] [tabin leveys]
+// Piirtää näytetekstin editorissa PNG-kuvaksi:
+//   kuvaa <kohde.png> [leveys] [tabin leveys] [tiedosto.txt] [korkeus]
 #include "editori.h"
 
 #include <QApplication>
+#include <QFile>
 #include <QFontDatabase>
 
 int main(int argc, char *argv[])
@@ -12,7 +14,7 @@ int main(int argc, char *argv[])
     f.setPointSize(11);
     e.setFont(f);
     e.asetaTabinLeveys(argc > 3 ? QString(argv[3]).toInt() : 4);
-    e.asetaTeksti(QString::fromUtf8(
+    QString teksti = QString::fromUtf8(
         "# Rivitystesti\n"
         "Tavallinen rivi ilman sisennystä, joka on niin pitkä, että se rivittyy ikkunan reunalla useammalle riville.\n"
         "\tYhdellä tabilla sisennetty rivi, joka on myös pitkä ja rivittyy, jolloin jatkorivin pitää alkaa tabin kohdalta.\n"
@@ -24,9 +26,15 @@ int main(int argc, char *argv[])
         "> Sivuhuomio, joka on pitkä ja rivittyy, jolloin jatkorivi alkaa merkin jälkeen.\n"
         "Lopuksi\ttabi\tkeskellä\triviä.\n"
         "\tSisennys\tja\ttabi\tkeskellä.\n"
-        "- lista\tja\ttabi.\n"));
+        "- lista\tja\ttabi.\n");
+    if (argc > 4) {
+        QFile f(QString::fromLocal8Bit(argv[4]));
+        if (f.open(QIODevice::ReadOnly))
+            teksti = QString::fromUtf8(f.readAll()).replace(QStringLiteral("\r\n"), QStringLiteral("\n"));
+    }
+    e.asetaTeksti(teksti);
     const int leveys = argc > 2 ? QString(argv[2]).toInt() : 560;
-    e.resize(leveys, 520);
+    e.resize(leveys, argc > 5 ? QString(argv[5]).toInt() : 520);
     e.show();
     app.processEvents();
     return e.grab().save(QString::fromLocal8Bit(argv[1])) ? 0 : 1;

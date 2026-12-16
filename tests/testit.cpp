@@ -1,6 +1,9 @@
 #include "editori.h"
 #include "sisennys.h"
+#include "taulukko.h"
 #include "tiedosto.h"
+
+#include <QMimeData>
 
 #include <QTest>
 #include <QTextBlock>
@@ -125,6 +128,172 @@ private slots:
         c.insertText(QStringLiteral("\nteksti"));
         QCoreApplication::processEvents();
         QCOMPARE(e.document()->lastBlock().blockFormat().leftMargin(), 0.0);
+    }
+
+    // --- Näppäimet ---
+
+    void enter_data()
+    {
+        QTest::addColumn<QString>("alku");
+        QTest::addColumn<QString>("odotettu");
+        QTest::newRow("lista jatkuu") << "- a" << "- a\n- ";
+        QTest::newRow("tähti") << "* a" << "* a\n* ";
+        QTest::newRow("numero kasvaa") << "9. a" << "9. a\n10. ";
+        QTest::newRow("tehtävä tyhjänä") << "- [x] a" << "- [x] a\n- [ ] ";
+        QTest::newRow("sisennys säilyy") << "\t\t- a" << "\t\t- a\n\t\t- ";
+        QTest::newRow("tabisisennys") << "\tteksti" << "\tteksti\n\t";
+        QTest::newRow("lainaus") << "> a" << "> a\n> ";
+        QTest::newRow("tyhjä lista loppuu") << "- a\n- " << "- a\n";
+        QTest::newRow("tavallinen") << "teksti" << "teksti\n";
+        QTest::newRow("koodissa vain tabit") << "```\n\t- a" << "```\n\t- a\n\t";
+    }
+    void enter()
+    {
+        QFETCH(QString, alku);
+        QFETCH(QString, odotettu);
+        Editori e;
+        e.asetaTeksti(alku);
+        e.show();
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClick(&e, Qt::Key_Return);
+        QCOMPARE(e.teksti(), odotettu);
+    }
+
+    void enterOnYksiKumoaminen()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("- a"));
+        e.show();
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClick(&e, Qt::Key_Return);
+        QCoreApplication::processEvents();
+        QTest::keyClick(&e, Qt::Key_Z, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("- a"));
+        QVERIFY(!e.document()->isUndoAvailable());
+    }
+
+    void vaihtoEnter()
+    {
+        // Shift+Enter: tavallinen rivinvaihto ilman listan jatkoa eikä Qt:n U+2028-merkkiä.
+        Editori e;
+        e.asetaTeksti(QStringLiteral("- a"));
+        e.show();
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClick(&e, Qt::Key_Return, Qt::ShiftModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("- a\n"));
+    }
+
+    void tab()
+    {
+        Editori e;
+        e.show();
+        // Listarivin alussa Tab sisentää rivin.
+        e.asetaTeksti(QStringLiteral("- a"));
+        e.moveCursor(QTextCursor::End);
+        e.moveCursor(QTextCursor::StartOfBlock);
+        QTest::keyClick(&e, Qt::Key_Tab);
+        QCOMPARE(e.teksti(), QStringLiteral("\t- a"));
+        QTest::keyClick(&e, Qt::Key_Backtab);
+        QCOMPARE(e.teksti(), QStringLiteral("- a"));
+        // Tekstin keskellä Tab on tavallinen tabi (taulukon solu).
+        e.moveCursor(QTextCursor::End);
+        QTest::keyClick(&e, Qt::Key_Tab);
+        QCOMPARE(e.teksti(), QStringLiteral("- a\t"));
+        // Usean rivin valinta: kaikki sisennetään.
+        e.asetaTeksti(QStringLiteral("a\nb\nc"));
+        e.selectAll();
+        QTest::keyClick(&e, Qt::Key_Tab);
+        QCOMPARE(e.teksti(), QStringLiteral("\ta\n\tb\n\tc"));
+        QTest::keyClick(&e, Qt::Key_Backtab);
+        QCOMPARE(e.teksti(), QStringLiteral("a\nb\nc"));
+    }
+
+    void otsikot()
+    {
+        Editori e;
+        e.show();
+        e.asetaTeksti(QStringLiteral("Otsikko"));
+        QTest::keyClick(&e, Qt::Key_2, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("## Otsikko"));
+        QTest::keyClick(&e, Qt::Key_1, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("# Otsikko"));
+        QTest::keyClick(&e, Qt::Key_0, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("Otsikko"));
+
+        e.asetaTeksti(QStringLiteral("PÄÄOTSIKKO ISOLLA"));
+        QTest::keyClick(&e, Qt::Key_L, Qt::ControlModifier | Qt::ShiftModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("Pääotsikko isolla"));
+    }
+
+    void tehtava()
+    {
+        Editori e;
+        e.show();
+        e.asetaTeksti(QStringLiteral("- osta maitoa"));
+        QTest::keyClick(&e, Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("- [ ] osta maitoa"));
+        QTest::keyClick(&e, Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("- [x] osta maitoa"));
+        QTest::keyClick(&e, Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(e.teksti(), QStringLiteral("- [ ] osta maitoa"));
+    }
+
+    void liittaminenCrlf()
+    {
+        struct Avoin : Editori {
+            using Editori::insertFromMimeData;
+        } e;
+        QMimeData m;
+        m.setText(QStringLiteral("a\r\nb\r\n"));
+        e.insertFromMimeData(&m);
+        QCOMPARE(e.teksti(), QStringLiteral("a\nb\n"));
+    }
+
+    // --- Taulukot ---
+
+    void sarakkeet()
+    {
+        // Leveys = merkkien määrä, rako 1.
+        const auto l = [](const QString &s) { return qreal(s.size()); };
+        QCOMPARE(sarakkeidenAlut({"ab\tc\td", "abcd\te"}, l, 1), (QList<qreal>{5, 7}));
+        QCOMPARE(sarakkeidenAlut({"a\tb"}, l, 2), (QList<qreal>{3}));
+        QVERIFY(onTaulukkoRivi(QStringLiteral("a\tb")));
+        QVERIFY(onTaulukkoRivi(QStringLiteral("\t- a\tb")));
+        QVERIFY(!onTaulukkoRivi(QStringLiteral("\t\tteksti")));
+    }
+
+    void taulukonRivitSamatTabit()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("a\tbb\nccc\td\n\nmuu\tx"));
+        const QTextBlock r1 = e.document()->findBlockByNumber(0);
+        const QTextBlock r2 = e.document()->findBlockByNumber(1);
+        const QTextBlock r4 = e.document()->findBlockByNumber(3);
+        QCOMPARE(r1.blockFormat().tabPositions().size(), 1);
+        QCOMPARE(r1.blockFormat().tabPositions(), r2.blockFormat().tabPositions());
+        QVERIFY(r4.blockFormat().tabPositions() != r1.blockFormat().tabPositions());   // eri taulukko
+
+        // Pidempi solu siirtää koko taulukon saraketta.
+        const qreal ennen = r1.blockFormat().tabPositions().first().position;
+        QTextCursor c(e.document()->findBlockByNumber(1));
+        c.insertText(QStringLiteral("pidempi"));
+        QCoreApplication::processEvents();
+        QVERIFY(e.document()->firstBlock().blockFormat().tabPositions().first().position > ennen);
+    }
+
+    void koodilohkoEiSisenna()
+    {
+        Editori e;
+        e.asetaTeksti(QStringLiteral("```\n- a\n```\n- b"));
+        QCOMPARE(e.document()->findBlockByNumber(1).blockFormat().leftMargin(), 0.0);
+        QVERIFY(e.document()->findBlockByNumber(3).blockFormat().leftMargin() > 0);
+
+        // Aidan poisto: rivi ei ole enää koodia ja saa listan sisennyksen.
+        QTextCursor c(e.document()->firstBlock());
+        c.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+        c.removeSelectedText();
+        QCoreApplication::processEvents();
+        QVERIFY(e.document()->findBlockByNumber(1).blockFormat().leftMargin() > 0);
     }
 };
 

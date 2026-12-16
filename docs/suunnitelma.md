@@ -25,7 +25,7 @@ sen toimivuus ratkaisee editorikomponentin valinnan.
 - Elastiset tabulaattorit: sarakkeiden leveydet lasketaan taulukkolohkon riveistä ja
   asetetaan riveittäin (`QTextOption::setTabs`).
 
-## Ensimmäinen versio (v0.1)
+## Ensimmäinen versio (v0.1) ✅ tehty v0.1.0 (16.12.2026)
 
 0. **Ensin prototyyppi rivityksestä:** sisennetyn rivin ja listarivin jatkorivit oikeaan kohtaan.
    Kokeillaan `QPlainTextEdit`, tarvittaessa `QTextEdit` tai oma rivitys.
@@ -50,5 +50,4 @@ sen toimivuus ratkaisee editorikomponentin valinnan.
   helposti. Teemamoottori kuten Pumissa: jokaisella merkintätyypillä (otsikko 1–3, tagi,
   tehtävä, kommentti, TODO…) on roolivärinsä, ja käyttäjä voi vaihtaa jokaisen värin itse.
   Teemoja ainakin: Amber-pääte, 80-luvun neon, CGA, vaalea, **Nakkikioski** (ks. tiekartta).
-- Linkin avaus Ctrl+klikkauksella, tehtävän tilan vaihto Ctrl+Enterillä.
 - Tiedostoliitos .txt-tiedostoihin.

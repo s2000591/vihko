@@ -1,2 +1,2 @@
 #pragma once
-#define VIHKO_VERSIO "0.0.1"
+#define VIHKO_VERSIO "0.1.0"

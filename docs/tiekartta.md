@@ -2,12 +2,12 @@
 
 ## 1. Työn alla nyt
 
-- v0.0.1: rivityksen prototyyppi testattavana ([historia.md](historia.md)).
+- v0.1.0 testattavana ([historia.md](historia.md)).
 
 ## 2. Seuraavaksi
 
-- Loput v0.1:stä suunnitelman mukaan ([suunnitelma.md](suunnitelma.md)): korostus, listojen
-  jatkaminen, elastiset tabit, otsikkokomennot, sivupalkki.
+- Palautteen mukaan. Suunnitelman "Myöhemmin"-lista: osion taittaminen, välilehdet, teemat,
+  tiedostoliitos ([suunnitelma.md](suunnitelma.md)).
 
 ## 3. Muutosjono (uudet ideat)
 
