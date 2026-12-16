@@ -45,6 +45,10 @@ sen toimivuus ratkaisee editorikomponentin valinnan.
 
 - Otsikon alla olevan osion taittaminen kiinni.
 - Useampi tiedosto välilehdillä.
-- Teemat (vaalea/tumma, omat värit).
+- **Teemat ja valittavat värit Pumin tyyliin** (kehittäjä 16.12.2026): Vihkon voi halutessa
+  tehdä Pumin näköiseksi (musta 80-luvun pääte, amber, hehkuvat reunat), jos se onnistuu
+  helposti. Teemamoottori kuten Pumissa: jokaisella merkintätyypillä (otsikko 1–3, tagi,
+  tehtävä, kommentti, TODO…) on roolivärinsä, ja käyttäjä voi vaihtaa jokaisen värin itse.
+  Teemoja ainakin: Amber-pääte, 80-luvun neon, CGA, vaalea, **Nakkikioski** (ks. tiekartta).
 - Linkin avaus Ctrl+klikkauksella, tehtävän tilan vaihto Ctrl+Enterillä.
 - Tiedostoliitos .txt-tiedostoihin.
